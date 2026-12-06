@@ -135,8 +135,8 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 
 - **Online**: open the [GitHub Pages site](https://julianhilgemann.github.io/liquiplan-app/).
 - **Your own copy**: save [the published page](https://julianhilgemann.github.io/liquiplan-app/Liquiditaetsplaner_20261114.html), or build it from this repository with `node build.mjs` (see the [code guide](#code-guide)), and open the file in a browser. It is one HTML file and needs no server. The page loads its charting, solver and Excel libraries from jsDelivr, and the formula typesetter when a theory chapter of the handbook is first opened. If the solver libraries cannot load, a solver built into the page takes over.
-- **First visit**: the app opens on a blank slate with two choices, *Open the wizard* or *Load example G*. **Optimise** stays greyed out until there is data. The setup wizard has six chapters, of which only the first two are required: starting liquidity and withdrawals, the economic baseline, expected central-bank rate steps, ongoing deposits, other recurring payments and new deposit offers. A chapter menu (a list on phones) jumps between them, and **Analysis** in the toolbar leads back. Once there is data, the gear button (*Inputs*) shows the same data as a side panel with a few extra settings (buffer, safety lead, denomination, tax, deposit-guarantee cap, pinned tranches, a limit on the number of new deposits, the search without a time limit).
-- **Examples**: *Example G* (the reference case from the original specification), *Retirement with rental income* (20 years, pension from 2028, large one-off repairs, tax on) and *Rate trap* (example G plus a tempting 10-year deposit at 5.9 % that a naive rate chaser falls for).
+- **First visit**: the app opens on a blank slate with two choices, *Open the wizard* or *Load Demo Scenario*. **Optimise** stays greyed out until there is data. The setup wizard has six chapters, of which only the first two are required: starting liquidity and withdrawals, the economic baseline, expected central-bank rate steps, banks and products, ongoing deposits and other recurring payments. A chapter menu (a list on phones) jumps between them, and **Analysis** in the toolbar leads back. Once there is data, the gear button (*Inputs*) shows the same data as a side panel with a few extra settings (buffer, safety lead, denomination, tax, deposit-guarantee cap, pinned tranches, a limit on the number of new deposits, the search without a time limit).
+- **Examples**: *Demo Scenario* (fictional banks and offers, existing deposits, mixed individual and fallback caps), *Retirement with rental income* (20 years, pension from 2028, large one-off repairs, tax on) and *Rate trap* (example G plus a tempting 10-year deposit at 5.9 % that a naive rate chaser falls for).
 - **Rate scenarios**: own central-bank steps, current rates held constant, −1 pp from 2028, rising rates (+0.5 pp a year up to +1.5 pp), inverted curve.
 - **Calculation is manual**: nothing is computed until you press **Optimise**, not even when the page opens or an example is loaded. A card then confirms that the data is loaded and points to the button. After an input change the old results are greyed out until the next run. A progress dialog then ticks off each optimisation stage; *Cancel* stops the run and keeps the previous results on screen.
 - **A simple plan with few deposits**: in the inputs panel, the group *Optimisation and baseline* has *Limit the number of new deposits* and a whole number below it. The optimiser first works out the plan without the limit. If that plan keeps the limit, it stands unchanged. Otherwise the optimiser looks for the plan with at most that many new deposits that lasts longest and then leaves the most wealth. The *Liquidity secured until* tile says what the limit costs: how many deposits the plan would hold without it, and how much longer the money would last or how much more wealth would be left. Pinned tranches count towards the limit, existing holdings do not. In example G four deposits instead of 23 reach the same last month; in the retirement example six instead of 91 cost three months.
@@ -147,9 +147,9 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 - **Version and What's new**: the foot of the page shows the version (*Version 1.5*), which links to *What's new*, the handbook chapter that lists the changes of each version, newest first.
 - **Ladder spreadsheet**: *Download* in the head of *Building blocks of the deposit ladder* saves a small workbook (.xlsx, for Excel and Google Sheets) with every deposit of the plan, on three sheets. *Tranches* lists them with type, bank, term, placement and maturity month, principal, rate, interest convention, total interest, payout at maturity, effective yield and the interest that falls within the plan, with totals and principal-weighted averages. *Monthly* and *Yearly* show each tranche as a roll-forward per month and per calendar year: opening balance + placement + capitalised interest + repayment = closing balance, plus the interest it pays out. Above the tranches stand their totals, the cash view of the liquid accounts (placements flow out, repayments and interest flow in) and check rows that must be 0. Amounts are in accounting format, every derived cell is a live formula with its value stored, and the ladder's bars are drawn as conditional formats in the app's colours. The sheets are dressed as a financial model: navy bands for titles and column heads, blue bars for sections, a light blue row for each tranche and the grand total, pale yellow for inputs (blue text), lines above subtotals and totals, and dividers beside the *Total* column. A line in the info panel of *Tranches* says that the workbook holds fixed-term deposits only: its interest is the deposits' interest, which the *Interest until T\** tile shows as *of which deposits*, while the tile's total also counts the interest on overnight money. For a deposit with annual interest, *Payout at maturity* is what arrives in the maturity month; *Total payout* in the app's tranche details adds the interest paid out on the anniversaries. In German the sheets are *Tranchen*, *Monatsplan* and *Jahresplan*. The button is greyed out while there is no result, during a run and while the results are out of date; pressed then, it says why.
 - **Numbers**: every number field accepts a decimal comma or a decimal point, whatever language the browser is set to (`3,12` and `3.12` are the same rate). In amounts, `10.000` and `10,000` both mean ten thousand. The field echoes back what it understood, and text that is not a number is flagged and ignored instead of being read as 0.
-- **Export / import**: HTML with your inputs embedded, an Excel workbook with live formulas (the whole model in nine sheets; the ladder spreadsheet above is the lean one), the full state as JSON, and the rate table as JSON (for quick updates of offers).
+- **Export / import**: HTML with your inputs embedded, an Excel workbook with live formulas (the whole model in nine sheets; the ladder spreadsheet above is the lean one), the full state as JSON, bank catalogues as JSON (one bank or all banks, update/add or replace-all on import), and existing holdings as a separate JSON file. The menu is available on the splash screen and during Setup. See [bank input model](docs/bank-input-model.md) for the formats, migration and import safeguards.
 
-**Where your data lives.** Inputs are stored only in your browser's `localStorage`. Nothing is sent to a server; the only network requests fetch the libraries. The published file itself contains no data and opens on the blank slate. *Download HTML* writes a copy of the app with your current inputs embedded, so treat that file like a private document, and the same goes for both spreadsheets and the JSON.
+**Where your data lives.** Inputs are stored only in your browser's `localStorage`. Nothing is sent to a server; the only network requests fetch the libraries. The published file contains no personal planning state and opens on the blank slate for a new user; built-in example fixtures are included. *Download HTML* writes a copy of the app with your current inputs embedded, so treat that file like a private document, and the same goes for spreadsheets, full-plan JSON and holdings JSON. Bank catalogues omit balances and contracts, but user-entered names and labels should still be reviewed before sharing.
 
 ## Glossary of German terms
 
@@ -178,7 +178,7 @@ The code and UI use German finance terms. The English UI translates them; here t
 
 This section follows the data from your inputs to the plan on screen. Each heading names the function that does the work; the links jump to the line in the source file.
 
-### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L74)
+### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L215)
 
 Everything runs on a **monthly grid** `t = 0 … H−1`. Month 0 is the first month that starts on or after the start date. `prepare(state)` turns the input state into a plain problem object `P`:
 
@@ -266,7 +266,7 @@ The progress dialog shows these stages live while the app optimises, followed by
 
 #### A limit on the number of new deposits
 
-With `state.trancheCap` on, [`prepare()`](src/core/core.js#L74) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
+With `state.trancheCap` on, [`prepare()`](src/core/core.js#L215) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
 
 1. The plan without the limit is worked out exactly as described above. If it holds at most `left` deposits, it is the result: a limit that does not bind changes nothing, down to the last placement.
 2. Otherwise ([code](src/solver/optimize.js#L208)) the result keeps that plan's month, number of deposits and wealth as `res.free`, the yardstick for what the limit costs, and the search starts again with `maxNew = left` in every integer model.
@@ -393,7 +393,7 @@ The **Self-test** button runs thirteen checks. For every example: the plan is ve
 - Tax is settled once a year in December; the allowance applies per calendar year.
 - The safety lead applies to all maturities, including existing holdings and reinvestments.
 - Indexation happens in yearly steps from the start date or the start of a payment.
-- The bank cap refers to deposit principal.
+- Bank limits refer to open fixed-term deposit principal. An explicit individual limit overrides the enabled global fallback; otherwise no limit applies. The naive comparison does not enforce these limits. This is not a full deposit-guarantee exposure model.
 - The MILP works on an LP-proposed candidate set; the LP provides the upper bound.
 - Processing days and the weekly access date from the wizard are stored but not yet modelled to the day; the safety lead in whole months stands in for them.
 
@@ -473,7 +473,7 @@ If you want to read the code end to end, this is the order in which it executes 
 
 1. [`A.run()`](src/app/views/pipeline.js#L74): cancels older runs, shows progress, calls `solveState` for the chosen scenario, then for every other scenario in the background.
 2. [`A.solveState()`](src/app/views/pipeline.js#L18): `prepare` on the main thread, simulates the baselines and the no-placement horizon (`loHint`), sends the job to the worker and verifies the result.
-3. [`S.solve()`](src/app/ui/solver-client.js#L68) → worker message `solve` → [`prepare()`](src/core/core.js#L74) → [`optimize()`](src/solver/optimize.js#L35).
+3. [`S.solve()`](src/app/ui/solver-client.js#L68) → worker message `solve` → [`prepare()`](src/core/core.js#L215) → [`optimize()`](src/solver/optimize.js#L35).
 4. `optimize()` calls [`buildModel()`](src/solver/model.js#L53) for each stage and hands it to [`Engine.lp`](src/solver/engine.js#L35) / [`Engine.milp`](src/solver/engine.js#L62). After each decision it adds a step to the trace.
 5. The result returns to `solveState`, goes through [`verify()`](src/app/sim.js#L114), and lands in `A.view`.
 6. [`renderAll()`](src/app/views/render.js#L38) draws KPIs, charts, ladder, waterfall, actions, scenarios and grid from `A.view`.
@@ -522,7 +522,7 @@ The theory texts use `$…$` for inline and `$$…$$` for display formulas (TeX,
 | [`isBusinessDay`, `nextBusinessDay`, `prevBusinessDay`](src/core/core.js#L43) | Business-day logic for order, value and maturity dates |
 | [`penultimateBusinessDay`](src/core/core.js#L51) | Order deadline for placements and the monthly transfer |
 | [`scenariosFor`](src/core/core.js#L58) / [`scenarioRate`](src/core/core.js#L59) | Available rate scenarios and the rate of a product in month *t* under a scenario |
-| [`prepare`](src/core/core.js#L74) | Input state → problem object `P` (timeline, rates, products, holdings, pins, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
+| [`prepare`](src/core/core.js#L215) | Input state → problem object `P` (timeline, rates, products, holdings, pins, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
 
 ### `core/presets.js` – examples and the spec JSON reader (`LP.presets`, `LP.wizardJson`)
 
@@ -606,13 +606,13 @@ In load order: `dom.js`, `state.js`, `format.js`, `tooltip.js`, `solver-client.j
 |---|---|
 | [`A.CDN`](src/app/ui/dom.js#L7) | The pinned addresses of every library the page loads (see [Dependencies](#dependencies-and-deployment)) |
 | [`el`](src/app/ui/dom.js#L18) | Builds a DOM element from a tag, properties and children; used for nearly all markup the scripts create |
-| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L35) | Fill defaults; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L31)) |
-| [`A.save`](src/app/ui/state.js#L42) | Debounced save to `localStorage` |
+| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L36) | Fill defaults; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L32)) |
+| [`A.save`](src/app/ui/state.js#L43) | Debounced save to `localStorage` |
 | [`t`](src/app/ui/format.js#L7), [`A.eur`](src/app/ui/format.js#L15), [`A.monthLabel`](src/app/ui/format.js#L52), … | Translation and number/date formatting |
 | [`S.start`](src/app/ui/solver-client.js#L11), [`S.solve`](src/app/ui/solver-client.js#L68), [`S.arm`](src/app/ui/solver-client.js#L30), [`S.onMsg`](src/app/ui/solver-client.js#L42) | Solver client: worker from Blob, job queue, watchdog, main-thread fallback. `onMsg` also keeps the interim result and the best plan a search without a time limit reports |
 | [`S.finishEarly`](src/app/ui/solver-client.js#L78) | Ends a search without a time limit: resolves the job with the interim result and the best plan reported, and restarts the worker |
 | [`A.parseNum`](src/app/ui/format.js#L25) / [`A.numField`](src/app/ui/format.js#L62) | Read a typed number with either decimal sign; the one number field used by the drawer, the wizard and the monthly grid |
-| [`A.renderSide`](src/app/ui/drawer.js#L33) | The input drawer (basics, need and buffer, products, holdings, payments, one-offs, pins, tax and cap, and *Optimisation and baseline* with the limit on new deposits and the search without a time limit) |
+| [`A.renderSide`](src/app/ui/drawer.js#L86) | The input drawer (basics, need and buffer, products, holdings, payments, one-offs, pins, tax and cap, and *Optimisation and baseline* with the limit on new deposits and the search without a time limit) |
 
 ### `app/views/` – pipeline and result views
 
@@ -665,8 +665,8 @@ One file per result view, plus `shared.js` (what the views have in common), `ren
 
 | Function | Purpose |
 |---|---|
-| [`W.render`](src/app/wizard.js#L174), [`W.go`](src/app/wizard.js#L194), [`W.show`](src/app/wizard.js#L196), [`W.finish`](src/app/wizard.js#L207) | Chapter navigation; edits only mark results stale, they never start a calculation |
-| [`rows`](src/app/wizard.js#L68), [`q`](src/app/wizard.js#L64), [`yesNo`](src/app/wizard.js#L59) | Repeating row editors, numbered questions and yes/no switches. "No" parks rows in `state.stash` instead of deleting them |
+| [`W.render`](src/app/wizard.js#L157), [`W.go`](src/app/wizard.js#L176), [`W.show`](src/app/wizard.js#L178), [`W.finish`](src/app/wizard.js#L189) | Chapter navigation; edits only mark results stale, they never start a calculation |
+| [`rows`](src/app/wizard.js#L69), [`q`](src/app/wizard.js#L65), [`yesNo`](src/app/wizard.js#L60) | Repeating row editors, numbered questions and yes/no switches. "No" parks rows in `state.stash` instead of deleting them |
 
 ### `app/handbook.js` – the handbook page (`A.handbook`)
 
@@ -714,9 +714,9 @@ In load order: `theory-de.js` and `theory-en.js` (the texts, `LP.hb.theoryText`)
 | [`A.xlsxLibs`](src/app/export.js#L45) | Loads ExcelJS and then JSZip, once, for the full Excel export and the self-test |
 | [`A.exportXlsx`](src/app/export.js#L50) | Builds and saves the full Excel workbook |
 | [`ladderCtx`](src/app/export.js#L61) / [`A.exportLadderXlsx`](src/app/export.js#L62) | What the ladder spreadsheet is built from (plan, simulation, language, scenario name, time); the *Download* button's handler, which says why when the download is blocked and checks again after loading the library, in case the result changed meanwhile |
-| [`applyState`](src/app/main.js#L20) / [`applyRates`](src/app/main.js#L29) | JSON import of the full state (own format or the spec format) or of the rate table |
+| [`applyState`](src/app/main.js#L21) / [`importBanks`](src/app/main.js#L57) | JSON import of full state or bank catalogues, including conversion of legacy rates files |
 | [`A.selftest`](src/app/selftest.js#L7) | The self-test described above |
-| [`wire`](src/app/main.js#L49) / [start-up](src/app/main.js#L113) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
+| [`wire`](src/app/main.js#L85) / [start-up](src/app/main.js#L154) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
 
 ## State format
 
@@ -729,19 +729,20 @@ The complete input is one JSON object (*Export / import → State as JSON*). The
 | `need`, `needIdx`, `needStart` | Monthly need (€), yearly indexation (%), first withdrawal date |
 | `buffer`, `lead`, `denom` | Buffer (€), safety lead (0, 1 or 3 months), denomination (€) |
 | `rateScenario`, `rateEvents[]` | Scenario id and own central-bank steps `{date, change}` in percentage points |
-| `products[]` | Offers: `{id, term, rate, bank, min, max, conv: simple / annual / compound, on}` |
-| `existing[]` | Holdings: `{label, bank, amount, rate, maturity}` |
+| `banks[]` | Bank definitions: `{id, name, cap?}`; missing or null cap inherits the enabled global fallback. |
+| `products[]` | Offers: `{id, bankId, bank, label?, term, rate, min, max, conv: simple / annual / compound, on}`; `bank` is a synchronized legacy display name. |
+| `existing[]` | Holdings: `{id, label, bankId, bank, amount, rate, maturity}`; contractual terms independent of offers. |
 | `streams[]` | Recurring payments: `{name, amount (± €), freq: m / q / y, start, end, idx}` |
 | `oneoffs[]` | One-off events: `{date, amount (± €), label}` |
 | `pins[]` | Pinned tranches: `{month, productId, amount}` |
 | `overrides` | Monthly grid overrides keyed by `YYYY-MM`: `{extraNeed, extraIn, minLiq}` |
-| `tax`, `bankCap` | `{on, church, allowance}` and `{on, cap}` |
+| `tax`, `bankCap` | `{on, church, allowance}` and global fallback `{on, cap}` |
 | `trancheCap` | `{on, max}`: at most `max` new deposits in the plan (a whole number ≥ 1; pinned tranches count) |
 | `unlimited` | `true`: after the usual plan, search on without a time limit |
 
-The importer also accepts the `deposit-savings-planner` JSON from the original specification and converts it with `fromWizardJson()`.
+The importer also accepts the legacy `deposit-savings-planner` JSON from specification G and converts it with `fromWizardJson()`.
 
-Fields added later have defaults, so older files still load: `trancheCap` and `unlimited` came with 1.5 and are off unless set. This is version 1 of the format. A release after which saved inputs or exported JSON no longer load raises the app's MAJOR version (see [the changelog rule](#the-handbook-and-the-changelog)).
+Legacy flat bank names are migrated into independent bank records. See [bank input model](docs/bank-input-model.md) for partial JSON formats and safeguards. Fields added later have defaults, so older files still load: `trancheCap` and `unlimited` came with 1.5 and are off unless set. This is version 1 of the format. A release after which saved inputs or exported JSON no longer load raises the app's MAJOR version (see [the changelog rule](#the-handbook-and-the-changelog)).
 
 ## Dependencies and deployment
 

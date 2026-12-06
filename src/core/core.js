@@ -179,7 +179,7 @@
     if (typeof v === 'string' && v.trim()) v = +v;
     return validCap(v) ? v : null;
   }
-  // null means no limit; zero is a real cap. Individual caps override (not combine with) the global fallback.
+  // Holdings exports contain financial balances and contracts, not product definitions.
   function holdingsJSON(state) {
     var s = copyJSON(state); syncBanks(s); var stash = s.stash || {};
     var ids = new Set((s.existing || []).concat(stash.deposits || []).map(function(h){return h.bankId;})); if(s.tgBankId) ids.add(s.tgBankId);
@@ -203,6 +203,7 @@
     if(obj.parkedWeekly!=null){if(!validCap(obj.parkedWeekly.tg)||typeof obj.parkedWeekly.tgRate!=='number'||!isFinite(obj.parkedWeekly.tgRate)) throw new Error('Invalid parked savings');s.stash.weekly=pickFields(obj.parkedWeekly,['tg','tgRate']);}else delete s.stash.weekly;
     s.sec.deposits=s.existing.length>0;syncBanks(s);return s;
   }
+  // Null means no limit; zero is a real cap. Individual caps override the global fallback.
   function bankLimit(P, bank) {
     if (P.bankCaps && Object.prototype.hasOwnProperty.call(P.bankCaps, bank) && validCap(P.bankCaps[bank])) return P.bankCaps[bank];
     return P.bankCap && P.bankCap.on ? globalCap(P.bankCap.cap) : null;

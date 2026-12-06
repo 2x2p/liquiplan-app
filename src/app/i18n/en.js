@@ -86,6 +86,7 @@
     str_axis_liq: 'Available liquidity (current + overnight)', str_axis_tot: 'Total wealth (available + locked)',
     str_opt_d: 'The optimised deposit ladder: placements staggered so every withdrawal is covered in time.',
     str_tg_d: 'No fixed-term deposits. Everything stays available daily in current and overnight accounts (overnight rate {r}).',
+    bim_naiveUnconstrained: 'This benchmark does not enforce bank exposure limits; its results are not necessarily admissible under the configured caps.',
     str_nv_d: 'Each month, everything above a reserve of {n} monthly needs goes into the highest-rate offer – today {p}. High rate, but the money is locked when it is needed.',
     str_nv_none: 'currently no offer above the overnight rate',
     wf_up: 'Inflow', wf_down: 'Outflow', wf_tot: 'Balance', wf_change: 'Change',

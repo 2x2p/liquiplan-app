@@ -88,6 +88,20 @@ if(process.argv[2]) test('legacy presets: original and new model rows, columns a
     assert.deepEqual(plain(a.rows),plain(b.rows),id+' rows '+on); assert.deepEqual(plain(a.cols),plain(b.cols),id+' cols '+on); assert.deepEqual(plain(old.sim.run(p0,[])),plain(S.run(p1,[])),id+' cash '+on);
   }
 });
+if(process.argv[2]) test('legacy original inputs: model and both baseline simulators agree across scenarios, with and without global caps',()=>{
+  const old=load(process.argv[2]);
+  for(const id of ['g','ruhestand','zinsfalle']) for(const scenario of old.core.scenariosFor(old.presets[id]())) for(const on of [false,true]){
+    const s=old.presets[id](); s.bankCap={on,cap:100000}; const legacy=copy(s); C.syncBanks(s);
+    const p0=old.core.prepare(legacy,{rateScenario:scenario}), p1=C.prepare(s,{rateScenario:scenario});
+    const T=Math.min(p0.H-1,36), opts={obj:'wealth',integer:true,allowBeyond:true};
+    for(const nativeSemi of [false,true]){
+      const a=old.model.buildModel(p0,T,{...opts,nativeSemi}),b=M.buildModel(p1,T,{...opts,nativeSemi});
+      assert.deepEqual(plain(a.rows),plain(b.rows),id+' '+scenario+' rows '+on);
+      assert.deepEqual(plain(a.cols),plain(b.cols),id+' '+scenario+' cols '+on);
+    }
+    for(const fn of ['allTagesgeld','naive']) assert.deepEqual(plain(old.sim[fn](p0)),plain(S[fn](p1)),id+' '+scenario+' '+fn+' '+on);
+  }
+});
 test('demo uses stable fictional banks, multiple products, and both cap paths',()=>{
   const s=LP.presets.demo(), p=C.prepare(s);
   assert.equal(s.banks.length,5); assert.equal(s.products.length,9); assert.equal(s.existing.length,3);
@@ -117,5 +131,18 @@ test('holdings export and restore preserves contracts, keeps catalogue and plann
   const s=LP.presets.demo(), h=C.holdingsJSON(s), other=copy(s); other.giro=1; other.need=900; other.products[0].rate=9;
   const restored=C.importHoldings(other,h); assert.equal(restored.giro,s.giro); assert.equal(restored.need,900); assert.equal(restored.products[0].rate,9); assert.deepEqual(plain(restored.existing),plain(s.existing));
   const bad=copy(h);bad.existing[0].maturity='2027-02-31';assert.throws(()=>C.importHoldings(other,bad),/Invalid/);
+});
+test('demo naive benchmark is not a cap-compliant strategy',()=>{
+  const p=C.prepare(LP.presets.demo()), n=S.naive(p);
+  const placements=n.tranches.filter(x=>x.kind==='new').map(x=>({t:x.start,k:x.k,amount:x.amount}));
+  const errors=S.verify(p,{T:n.Tstar,integer:true,placements}).errors;
+  assert.ok(errors.some(e=>e.code==='bankcap' && e.bank==='Bank B' && e.amount===41000));
+});
+test('export/import roundtrip preserves prepared model and both comparison baselines',()=>{
+  const s=LP.presets.demo(), cat=C.bankCatalogue(s), h=C.holdingsJSON(s);
+  const empty=copy(s); empty.banks=[];empty.products=[];empty.existing=[];empty.giro=0;empty.tg=0;delete empty.tgBankId;empty.tgBank='';empty.stash={};
+  const restored=C.importHoldings(C.importBankCatalogue(empty,cat,'replace'),h);
+  assert.deepEqual(plain(C.prepare(restored)),plain(C.prepare(s)));
+  for(const fn of ['allTagesgeld','naive']) assert.deepEqual(plain(S[fn](C.prepare(restored))),plain(S[fn](C.prepare(s))));
 });
 console.log(n+' checks passed.');

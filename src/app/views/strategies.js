@@ -18,6 +18,7 @@
       var best = null; P.products.forEach(function (pr) { if (!best || pr.rate[0] > best.rate[0] + 1e-12 || (Math.abs(pr.rate[0] - best.rate[0]) <= 1e-12 && pr.term > best.term)) best = pr; });
       desc.opt = t('str_opt_d'); desc.tg = t('str_tg_d', { r: A.pct(P.rTG[0] * 100) });
       desc.nv = t('str_nv_d', { n: P.naiveReserve, p: best && best.rate[0] > P.rTG[0] ? (best.bank ? best.bank + ', ' : '') + best.term + ' ' + t('months_short') + ', ' + A.pct(best.rate[0] * 100) : t('str_nv_none') });
+      if (LP.core.hasBankCaps(P)) desc.nv += ' ' + t('bim_naiveUnconstrained');
     }
     STRATS.forEach(function (s) {
       var sm = sims && sims[s[0]], T = sm ? sm.Tstar : null, H = P ? P.H : 0;

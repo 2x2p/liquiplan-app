@@ -34,6 +34,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { bankUiSmoke } from './check-bank-ui.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'index.html');
@@ -69,6 +70,14 @@ section('Translations');
   const { de, en } = sandbox.LP.i18n, dk = Object.keys(de), ek = Object.keys(en);
   const onlyDe = dk.filter((k) => !(k in en)), onlyEn = ek.filter((k) => !(k in de));
   check(!onlyDe.length && !onlyEn.length, `de.js and en.js have the same ${dk.length} keys`, [onlyDe.length && 'only in de: ' + onlyDe.join(', '), onlyEn.length && 'only in en: ' + onlyEn.join(', ')].filter(Boolean).join('; '));
+}
+
+// Bank-input-model regression checks also run when a browser is unavailable.
+section('Bank input model');
+{
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-bank-model.mjs')], { cwd: ROOT, encoding: 'utf8' });
+  console.log((r.stdout || '').trim());
+  check(r.status === 0, 'bank model regression suite', (r.stderr || '').trim());
 }
 
 // ---------- 3.–7. in the browser ----------
@@ -129,6 +138,9 @@ async function inBrowser(name) {
     section(tag('Page'));
     await page.goto(url); await settle(600);
     check(await page.evaluate(() => !!(window.LP && LP.app && LP.app.handbook)), tag('dist/index.html starts from file://'));
+
+    section(tag('Bank input model UI'));
+    for (const r of await page.evaluate(bankUiSmoke)) check(r.ok, tag(r.name));
 
     // ----- handbook: every chapter, both languages -----
     section(tag('Handbook'));

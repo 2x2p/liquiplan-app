@@ -1,4 +1,4 @@
-# Bank input model — development checkpoint 0.3
+# Bank input model
 
 This change introduces independent bank records in the existing LiquiPlan state. It does not add a calculation strategy or change the monthly cash-flow model.
 
@@ -31,7 +31,7 @@ An explicit zero is a cap of zero, not an unlimited marker. This deliberately al
 
 ## User interface
 
-The setup wizard and analysis drawer now share one bank/product editor. In the wizard, Banks & products precedes ongoing deposits. Each bank and product can be collapsed independently; bank names and caps are entered once. Products have optional labels and inherit the selected bank ID. Display sorting does not reorder solver inputs. Existing holdings select a bank by ID, and contractual terms are independent of current offers. The global fallback cap can also be edited in the wizard. Legacy parked offers can be explicitly restored. Removal is blocked for banks referenced by products, holdings or parked records, and for products referenced by pinned placements. Full JSON includes the bank records and product labels. Bank and product duplication and removal use distinct action labels. Duplicating a bank copies its product definitions, not its holdings. Removing a bank with holdings or pinned placements is blocked.
+The setup wizard and analysis drawer now share one bank/product editor. In the wizard, Banks & products precedes ongoing deposits. Each bank and product can be collapsed independently; bank names and caps are entered once. Products have optional labels and inherit the selected bank ID. Display sorting does not reorder solver inputs. Existing holdings select a bank by ID, and contractual terms are independent of current offers. The global fallback cap can also be edited in the wizard. Legacy parked offers can be explicitly restored. Removal is blocked for banks referenced by active or parked holdings, the overnight account or pinned placements; unreferenced products are removed with their bank after confirmation. Product removal is blocked if a holding or pin references it. Full JSON includes the bank records and product labels. Bank and product duplication and removal use distinct action labels. Duplicating a bank copies its product definitions, not its holdings. Removing a bank with holdings or pinned placements is blocked.
 
 ## Separate JSON datasets
 
@@ -42,7 +42,7 @@ All JSON actions are available from the Export / Import menu, including on the i
 - Import banks — update / add: update matching IDs, add new IDs, and retain absent records. Reject conflicting names or IDs, and confirm renaming. Replace all: replace the catalogue only, after confirmation; reject missing references to holdings or pins. Legacy rates files may be imported into the catalogue with explicit confirmation; the overnight interest rate is not imported.
 - Holdings (`liquiplan-holdings`, version 1): opening balances, savings settings, contractual holdings, parked balances and deposits, with bank ID/name references. Import matching bank definitions first; holdings import replaces the holdings after confirmation, without changing planning settings or product rates.
 
-The Demo Scenario is a fictional example with five banks, nine products, three existing deposits, mixed individual and fallback caps, recurring income, an expense and anticipated rate events. The numerical legacy example G remains available to regression tests, with fictional bank labels, but is no longer a selectable preset. The rate-trap fixture remains based on the legacy numerical example. The demo has no recorded HiGHS golden digest yet; the browser test harness continues to check the established fixtures and verifies the new demo when run.
+The Demo Scenario is a fictional example with five banks, nine products, three existing deposits, mixed individual and fallback caps, recurring income, an expense and anticipated rate events. The numerical legacy example G remains available to regression tests, with fictional bank labels, but is no longer a selectable preset. The rate-trap fixture remains based on the legacy numerical example. The demo has no recorded HiGHS golden digest yet; the browser test harness continues to check the established fixtures and verifies the new demo when run. The comparison cards and rate-scenario table explicitly warn when the naive benchmark is not constrained by configured bank caps. This warning does not change benchmark placements or scores.
 
 ## Tests
 
@@ -54,11 +54,22 @@ To additionally compare the original model and cash simulator against an unmodif
 
 `node scripts/check-bank-model.mjs /path/to/original-checkout`
 
-These tests check migration, cap precedence (including zero), aggregate exposure, the lazy cap checks, independent verification, contractual rates, stable IDs and regression equivalence for built-in presets. They do not replace the repository's full browser/solver test suite.
+These tests check migration, cap precedence (including zero), aggregate exposure, the lazy cap checks, independent verification, contractual rates, stable IDs and regression equivalence for built-in presets. The optional original-checkout test compares actual original preset inputs across all supported rate scenarios, with and without global caps, in both solver model encodings. The catalogue/holdings roundtrip also compares the prepared model and both baseline simulators. The upstream `scripts/check.mjs` now invokes the dependency-free model checks and a browser-side bank UI smoke test before its existing browser tests. These checks do not replace the repository's full browser/solver test suite.
 
-## Subsequent work before upstream submission
+## Reproducible performance diagnostics
 
-- Record the new demo’s solver baseline after a full HiGHS regression run.
-- Review constraint semantics for all comparison strategies, and run full browser and solver regression tests.
+`node scripts/benchmark-bank-model.mjs --original=/path/to/original-checkout`
 
-This checkpoint is intended for development on the bank-input-model branch, not yet as an upstream pull request. The additional FIFORev strategy (reverse-computed need from a FIFO bucket) belongs to a later, separate contribution.
+This runs the actual embedded LP and branch-and-bound solver for legacy G and the demo (as supplied and with caps removed as a diagnostic only). It records wall time, arithmetic-work clock, solver calls, model sizes, plan digest, interest, runway, and independent verification. Use `--preset=ruhestand` or `--preset=zinsfalle` for other presets. `--trace` also emits per-call diagnostics. `--full-grid` is an explicit diagnostic that uses a separate instance of the same embedded LP backend to disable embedded-only grid thinning; it is not a HiGHS run. Each variant is a fresh solver context. See [regression and performance results](bank-input-model-regression.md).
+
+## Limitations and follow-up checks
+
+- Run the complete upstream browser suite with its Node Playwright and CDN dependencies. Record a HiGHS baseline for the demo only after a successful run. Do not overwrite the original HiGHS golden results using fallback output.
+- The comparison warning is intentionally informational; the naive benchmark is not a bank-cap-constrained optimiser. If strict comparability is desired in a future contribution, define that strategy separately.
+
+The contribution is limited to the input model and the corresponding existing-engine cap handling. It introduces no additional calculation strategy.
+
+## Privacy and sharing
+
+The new Demo Scenario is synthetic. The original numerical regression fixtures are retained for numerical parity, with fictional bank labels; they are legacy data from the supplied upstream checkout, not newly generated scenarios. No personal plan export is included. Catalogue exports use an explicit field allowlist and exclude cash and existing contracts. User-entered bank names and product labels are not anonymised automatically. Holdings JSON, full-plan JSON, spreadsheets and HTML downloaded from inside the app can contain private financial information. The build output from `node build.mjs` contains no user-entered state. Existing third-party CDN dependencies are unchanged.
+

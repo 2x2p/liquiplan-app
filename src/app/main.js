@@ -27,16 +27,49 @@
     A.save(); A.renderStatic(); A.renderSide(); A.wizard.render(); A.markStale(); // imported inputs wait for "Optimieren" like any other change
   }
   A.applyState = applyState;
-  function applyPartial(next) { A.state = next; if(LP.presetIds.indexOf(A.state.presetId)>=0) A.state.presetId='custom'; A.save(); A.renderStatic(); A.renderSide(); A.wizard.render(); A.markStale(); }
-  function exportBanks(id) { var b=A.state.banks.find(function(q){return q.id===id;}); openModal(t(b?'bim_exportBank':'bim_exportAll'),t('bim_exportHint'),JSON.stringify(LP.core.bankCatalogue(A.state,id),null,2),b?'liquiplan-bank-'+(b.name.replace(/[^a-zA-Z0-9_-]+/g,'-')||b.id)+'.json':'liquiplan-banks.json',null); }
-  function selectBankExport() { if(!A.state.banks.length){A.toast(t('bim_noBanks'),true);return;} openModal(t('bim_exportBank'),t('bim_chooseBank'),'','liquiplan-bank.json',null); var select=$('modalBankSelect'); select.innerHTML=''; A.bankOptions().forEach(function(b){var o=document.createElement('option');o.value=b[0];o.textContent=b[1];select.appendChild(o);}); select.setAttribute('aria-label',t('f_bank')); select.classList.remove('hide'); function update(){var b=A.state.banks.find(function(q){return q.id===select.value;}); $('modalText').value=JSON.stringify(LP.core.bankCatalogue(A.state,b.id),null,2);modalName='liquiplan-bank-'+(b.name.replace(/[^a-zA-Z0-9_-]+/g,'-')||b.id)+'.json';} select.onchange=update;update(); }
-  function importBanks(mode) { openModal(t(mode==='merge'?'bim_importMerge':'bim_importReplace'),t(mode==='merge'?'bim_mergeHint':'bim_replaceHint'),'','liquiplan-banks.json',function(obj){
-    var legacy=LP.core.isLegacyRates(obj); if(legacy) obj=LP.core.legacyRatesCatalogue(A.state,obj);
-    var next=LP.core.importBankCatalogue(A.state,obj,mode), renamed=obj.banks.filter(function(b){return A.state.banks.some(function(q){return q.id===b.id && q.name!==b.name;});});
-    if(renamed.length && !window.confirm(t('bim_confirmRename')+'\n'+renamed.map(function(b){return A.state.banks.find(function(q){return q.id===b.id;}).name+' → '+b.name;}).join('\n'))) return false;
-    if(legacy&&!window.confirm(t('bim_legacyRatesConfirm'))) return false;
-    if(mode==='replace'&&!window.confirm(t('bim_confirmReplace'))) return false;applyPartial(next);
-  }); }
+  // Partial imports are validated against a copy of the current state before it is replaced.
+  function applyPartial(next) {
+    A.state = next;
+    if (LP.presetIds.indexOf(A.state.presetId) >= 0) A.state.presetId = 'custom';
+    A.save(); A.renderStatic(); A.renderSide(); A.wizard.render(); A.markStale();
+  }
+  function exportBanks(id) {
+    var b = A.state.banks.find(function (q) { return q.id === id; });
+    openModal(t(b ? 'bim_exportBank' : 'bim_exportAll'), t('bim_exportHint'),
+      JSON.stringify(LP.core.bankCatalogue(A.state, id), null, 2),
+      b ? 'liquiplan-bank-' + (b.name.replace(/[^a-zA-Z0-9_-]+/g, '-') || b.id) + '.json' : 'liquiplan-banks.json', null);
+  }
+  function selectBankExport() {
+    if (!A.state.banks.length) { A.toast(t('bim_noBanks'), true); return; }
+    openModal(t('bim_exportBank'), t('bim_chooseBank'), '', 'liquiplan-bank.json', null);
+    var select = $('modalBankSelect'); select.innerHTML = '';
+    A.bankOptions().forEach(function (b) {
+      var o = document.createElement('option'); o.value = b[0]; o.textContent = b[1]; select.appendChild(o);
+    });
+    select.setAttribute('aria-label', t('f_bank')); select.classList.remove('hide');
+    function update() {
+      var b = A.state.banks.find(function (q) { return q.id === select.value; });
+      $('modalText').value = JSON.stringify(LP.core.bankCatalogue(A.state, b.id), null, 2);
+      modalName = 'liquiplan-bank-' + (b.name.replace(/[^a-zA-Z0-9_-]+/g, '-') || b.id) + '.json';
+    }
+    select.onchange = update; update();
+  }
+  function importBanks(mode) {
+    openModal(t(mode === 'merge' ? 'bim_importMerge' : 'bim_importReplace'),
+      t(mode === 'merge' ? 'bim_mergeHint' : 'bim_replaceHint'), '', 'liquiplan-banks.json', function (obj) {
+        var legacy = LP.core.isLegacyRates(obj);
+        if (legacy) obj = LP.core.legacyRatesCatalogue(A.state, obj);
+        var next = LP.core.importBankCatalogue(A.state, obj, mode), renamed = obj.banks.filter(function (b) {
+          return A.state.banks.some(function (q) { return q.id === b.id && q.name !== b.name; });
+        });
+        if (renamed.length && !window.confirm(t('bim_confirmRename') + '\n' + renamed.map(function (b) {
+          return A.state.banks.find(function (q) { return q.id === b.id; }).name + ' → ' + b.name;
+        }).join('\n'))) return false;
+        if (legacy && !window.confirm(t('bim_legacyRatesConfirm'))) return false;
+        if (mode === 'replace' && !window.confirm(t('bim_confirmReplace'))) return false;
+        applyPartial(next);
+      });
+  }
 
   // ---------- events ----------
   function isNarrow() { return window.matchMedia('(max-width: 1100px)').matches; }

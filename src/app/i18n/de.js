@@ -86,6 +86,7 @@
     str_axis_liq: 'Verfügbare Liquidität (Giro + Tagesgeld)', str_axis_tot: 'Gesamtvermögen (verfügbar + gebunden)',
     str_opt_d: 'Die berechnete Festgeld-Leiter: Anlagen so gestaffelt, dass jede Entnahme rechtzeitig gedeckt ist.',
     str_tg_d: 'Keine Festgelder. Alles bleibt täglich verfügbar auf Giro- und Tagesgeldkonto (Tagesgeldzins {r}).',
+    bim_naiveUnconstrained: 'Dieser Vergleichsansatz berücksichtigt keine Bankgrenzen; seine Ergebnisse sind unter den eingestellten Grenzen nicht unbedingt zulässig.',
     str_nv_d: 'Jeden Monat alles über einer Reserve von {n} Monatsbedarfen ins Angebot mit dem höchsten Zins – heute {p}. Hoher Zins, aber das Geld ist gebunden, wenn es gebraucht wird.',
     str_nv_none: 'derzeit kein Angebot über dem Tagesgeldzins',
     wf_up: 'Zufluss', wf_down: 'Abfluss', wf_tot: 'Stand', wf_change: 'Veränderung',

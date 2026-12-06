@@ -63,7 +63,7 @@
       var pd = n(pick(o, ['processing_days', 'processingDays'])); if (pd > 0) any = true;
       return { id: 'p' + (i + 1), term: Math.round(n(o.term)), rate: n(o.rate), bank: String(o.name || ''), min: n(o.min), max: 0, conv: 'simple', on: true, procDays: pd };
     });
-    // his spec has no buffer, tax or denomination: neutral defaults; processing days become a one-month safety lead
+    // The legacy specification has no buffer, tax or denomination: neutral defaults; processing days become a one-month safety lead
     s.buffer = 0; s.tax = { on: false, church: 0, allowance: 1000 }; s.lead = any ? 1 : 0; s.denom = 100;
     s.oneoffs = []; s.pins = []; s.overrides = {}; s.stash = {};
     return s;

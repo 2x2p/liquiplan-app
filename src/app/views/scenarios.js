@@ -11,6 +11,7 @@
     var ch = chart('chartScen');
     if (!v) { if (ch) ch.clear(); return; }
     var head = el('tr', null, [t('sc_col'), t('sc_T'), t('sc_Ttg'), t('sc_Tnv'), t('sc_int'), t('sc_gTG'), t('sc_gNv')].map(function (h, i) { return el('th', { class: i ? '' : 'l', text: h }); }));
+    if (C.hasBankCaps(v.P)) tb.appendChild(el('caption', { class: 'small muted', text: t('bim_naiveUnconstrained') }));
     tb.appendChild(el('thead', null, head));
     var body = el('tbody'), names = [], d = [[], [], []], P = v.P;
     function mm(T, H) { return T < 0 ? '0 M' : (T >= H - 1 ? '≥ ' : '') + (T + 1) + ' M'; }
