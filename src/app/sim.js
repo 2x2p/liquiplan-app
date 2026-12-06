@@ -127,13 +127,13 @@
     if (P.trancheCap && P.trancheCap.on && (result.placements || []).length > P.trancheCap.left) errors.push({ code: 'count', n: (result.placements || []).length, max: P.trancheCap.left });
     var sim = run(P, withPins(P, result.placements));
     if (sim.Tstar < result.T) errors.push({ code: 'horizon', claimed: result.T, simulated: sim.Tstar, month: sim.firstShort });
-    if (P.bankCap.on) {
-      var byBank = {}, fresh = {};
+    if (LP.core.hasBankCaps(P)) {
+      var byBank = Object.create(null), fresh = Object.create(null);
       sim.tranches.forEach(function (tr) {
         var arr = byBank[tr.bank] = byBank[tr.bank] || new Float64Array(P.H), fr = fresh[tr.bank] = fresh[tr.bank] || new Float64Array(P.H);
         for (var t = tr.start; t < Math.min(P.H, tr.due); t++) { arr[t] += tr.amount; if (tr.kind === 'new' && !tr.pinned) fr[t] += tr.amount; }
       });
-      Object.keys(byBank).forEach(function (b) { for (var t = 0; t <= result.T; t++) if (fresh[b][t] > 0.01 && byBank[b][t] > P.bankCap.cap + 0.01) { errors.push({ code: 'bankcap', bank: b, t: t, amount: byBank[b][t] }); break; } });
+      Object.keys(byBank).forEach(function (b) { var cap = LP.core.bankLimit(P, b); if (cap === null) return; for (var t = 0; t <= result.T; t++) if (fresh[b][t] > 0.01 && byBank[b][t] > cap + 0.01) { errors.push({ code: 'bankcap', bank: b, t: t, amount: byBank[b][t] }); break; } });
     }
     return { ok: errors.length === 0, errors: errors, sim: sim };
   }

@@ -69,24 +69,54 @@
     return s;
   }
 
-  // example case G (v26 of the specification)
+  // Legacy numerical regression fixture (specification G); institution labels are fictional.
   var EXAMPLE_G = { format: 'deposit-savings-planner', version: 1, input: {
     start: '2026-11-14', liquidity: 2222, weeklyEnabled: true, weeklyBalance: 9999, weeklyRate: 2.5, weeklyNextDate: '2026-11-18',
     firstWithdrawalDate: '2027-01-27', initialWithdrawal: 1500, inflationRate: 3, baseRate: 2.5, planYears: 11,
     rateEvents: [{ date: '2026-12-17', change: 0.25 }, { date: '2027-03-18', change: 0.25 }, { date: '2028-03-16', change: -0.25 }],
-    deposits: [{ name: 'Imprebanca', maturity: '2026-11-30', sum: 10051, processing_days: 3 }, { name: 'Brocc', maturity: '2026-12-15', sum: 10117, processing_days: 3 }, { name: 'Brocc', maturity: '2026-12-16', sum: 6709, processing_days: 3 }],
+    deposits: [{ name: 'Bank H', maturity: '2026-11-30', sum: 10051, processing_days: 3 }, { name: 'Bank B', maturity: '2026-12-15', sum: 10117, processing_days: 3 }, { name: 'Bank B', maturity: '2026-12-16', sum: 6709, processing_days: 3 }],
     payments: [{ name: 'Stellplatz (Untervermietung)', type: 'rent', start: '2026-12-01', amount: 200, every: 'monthly', until: '' }],
     offers: [
-      { name: 'Myntro 9', min: 1000, term: 108, rate: 3.9, processing_days: 2 }, { name: 'Myntro 5', min: 1000, term: 60, rate: 3.85, processing_days: 2 },
-      { name: 'Myntro 4', min: 1000, term: 48, rate: 3.73, processing_days: 2 }, { name: 'Morgan Stanley 2', min: 1000, term: 24, rate: 3.5, processing_days: 2 },
-      { name: 'Brocc', min: 1000, term: 30, rate: 3.5, processing_days: 2 }, { name: 'FIMBank 3m', min: 1000, term: 3, rate: 2.7, processing_days: 2 },
-      { name: 'HoistSpar', min: 1000, term: 36, rate: 3.45, processing_days: 2 }, { name: 'Morgan Stanley 1', min: 1000, term: 12, rate: 3.35, processing_days: 2 },
-      { name: 'Avarda Bank', min: 1000, term: 18, rate: 3.3, processing_days: 2 }, { name: 'FIMBank 6m', min: 1000, term: 6, rate: 3.18, processing_days: 2 },
-      { name: 'Resurs', min: 1000, term: 9, rate: 3.01, processing_days: 2 }
+      { name: 'Bank C – 9 years', min: 1000, term: 108, rate: 3.9, processing_days: 2 }, { name: 'Bank C – 5 years', min: 1000, term: 60, rate: 3.85, processing_days: 2 },
+      { name: 'Bank C – 4 years', min: 1000, term: 48, rate: 3.73, processing_days: 2 }, { name: 'Bank D – 2 years', min: 1000, term: 24, rate: 3.5, processing_days: 2 },
+      { name: 'Bank B', min: 1000, term: 30, rate: 3.5, processing_days: 2 }, { name: 'Bank E – 3 months', min: 1000, term: 3, rate: 2.7, processing_days: 2 },
+      { name: 'Bank F', min: 1000, term: 36, rate: 3.45, processing_days: 2 }, { name: 'Bank D – 1 year', min: 1000, term: 12, rate: 3.35, processing_days: 2 },
+      { name: 'Bank G', min: 1000, term: 18, rate: 3.3, processing_days: 2 }, { name: 'Bank E – 6 months', min: 1000, term: 6, rate: 3.18, processing_days: 2 },
+      { name: 'Bank I', min: 1000, term: 9, rate: 3.01, processing_days: 2 }
     ] } };
 
   var presets = {
     g: function () { var s = fromWizardJson(JSON.parse(JSON.stringify(EXAMPLE_G))); s.presetId = 'g'; return s; },
+    demo: function () {
+      var s = base();
+      s.presetId = 'demo'; s.startDate = '2027-01-01'; s.horizon = 120;
+      s.giro = 5000; s.tg = 25000; s.tgRate = 2.0; s.tgBankId = 'demo-home';
+      s.need = 1500; s.needStart = '2027-02-01'; s.needIdx = 2.5; s.buffer = 2500;
+      s.tax.on = false; s.bankCap = {on: true, cap: 25000};
+      s.banks = [
+        {id:'demo-home',name:'Home Bank'},
+        {id:'demo-a',name:'Bank A',cap:15000},
+        {id:'demo-b',name:'Bank B',cap:40000},
+        {id:'demo-c',name:'Bank C'},
+        {id:'demo-d',name:'Bank D',cap:10000}
+      ];
+      s.products = [
+        ['demo-a',3,2.50,1000,10000,'simple'],['demo-a',6,2.75,1000,15000,'simple'],
+        ['demo-b',12,3.10,1000,20000,'simple'],['demo-b',24,3.35,2000,30000,'annual'],['demo-b',36,3.50,2000,30000,'compound'],
+        ['demo-c',9,2.90,500,15000,'simple'],['demo-c',18,3.20,1000,25000,'annual'],
+        ['demo-d',6,2.85,1000,10000,'simple'],['demo-d',12,3.25,1000,10000,'simple']
+      ].map(function(a,i){return {id:'demo-p'+(i+1),bankId:a[0],label:a[1]+' M',term:a[1],rate:a[2],min:a[3],max:a[4],conv:a[5],on:true};});
+      s.existing = [
+        {id:'demo-e1',bankId:'demo-a',label:'Deposit 1',type:'festgeld',amount:12000,rate:2.2,maturity:'2027-04-15'},
+        {id:'demo-e2',bankId:'demo-b',label:'Deposit 2',type:'festgeld',amount:18000,rate:2.8,maturity:'2027-10-15'},
+        {id:'demo-e3',bankId:'demo-c',label:'Deposit 3',type:'festgeld',amount:10000,rate:2.6,maturity:'2028-03-15'}
+      ];
+      s.streams = [{id:'demo-s1',name:'Other income',kind:'income',amount:200,freq:'m',start:'2027-02-01',end:'',idx:0}];
+      s.oneoffs = [{id:'demo-o1',date:'2028-06-15',amount:-3000,label:'Planned expense'}];
+      s.rateEvents = [{id:'demo-r1',date:'2027-06-01',change:0.25},{id:'demo-r2',date:'2028-06-01',change:-0.25}];
+      s.rateScenario = 'events';
+      LP.core.syncBanks(s); return s;
+    },
     ruhestand: function () {
       var s = base();
       s.presetId = 'ruhestand'; s.horizon = 240;
@@ -118,6 +148,6 @@
     }
   };
   LP.presets = presets;
-  LP.presetIds = ['g', 'ruhestand', 'zinsfalle'];
+  LP.presetIds = ['demo', 'ruhestand', 'zinsfalle'];
   LP.wizardJson = { is: isWizardJson, read: fromWizardJson, example: EXAMPLE_G };
 })(typeof self !== 'undefined' ? self : globalThis);

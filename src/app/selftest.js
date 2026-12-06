@@ -19,7 +19,7 @@
         l1.done(r.ver.ok && r.sim.Tstar >= r.res.T, t('st_sim', { p: t('p_' + id), m: lab(r.P, r.sim.Tstar) }));
         var l2 = line(''); l2.done(r.ver.ok && r.sim.Tstar >= r.base.tg.Tstar, t('st_tg', { p: t('p_' + id), a: lab(r.P, r.sim.Tstar), b: lab(r.P, r.base.tg.Tstar) }));
       }
-      var o = results.g, z = results.zinsfalle;
+      var o = await solve(LP.presets.g()), z = results.zinsfalle;
       line('').done(o.ver.ok && z.ver.ok && z.sim.Tstar >= o.sim.Tstar, t('st_trap', { a: (o.sim.Tstar + 1) + ' M', b: (z.sim.Tstar + 1) + ' M' }));
       var lp = line(t('st_monoP', { a: '…', b: '…' })), sp = LP.presets.g();
       sp.products.push({ id: 'pX', term: 15, rate: 3.6, bank: 'Bank E', min: 1000, max: 0, conv: 'simple', on: true });

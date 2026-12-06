@@ -19,3 +19,14 @@ details.grp > summary:hover { background: var(--surface-2); }
 .rowcard-head .chk { font-weight: 500; margin-right: 4px; }
 /* narrowest phones: entry cards fit the drawer (actions move below the title, paired fields stack, long labels hyphenate) */
 @media (max-width: 360px) { .rowcard-head { flex-wrap: wrap; } .rowcard-head > span:last-child { margin-left: auto; } .rowcard .f2 { grid-template-columns: minmax(0, 1fr); } .f > span { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; } }
+
+/* Shared bank/product editor, used in both wizard and input drawer. */
+.bim-editor { display: grid; gap: 8px; min-width: 0; }
+.bim-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bim-editor .bim-fold { border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+.bim-editor .bim-fold > summary { padding: 9px 10px; }
+.bim-editor .bim-fold > summary > span { min-width: 0; overflow-wrap: anywhere; }
+.bim-editor .bim-fold .grp-body { padding: 6px 10px 12px; min-width: 0; }
+.bim-editor .f2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bim-editor .bim-fold .bim-fold { background: var(--surface-2); }
+@media (max-width: 360px) { .bim-editor .f2 { grid-template-columns: minmax(0, 1fr); } }

@@ -71,6 +71,146 @@
   // which is enough to send the search down another branch; plain multiplication is the same everywhere.
   function powi(b, n) { var r = 1; for (var i = 0; i < n; i++) r *= b; return r; }
 
+  // Bank records are authoritative. Keep the legacy bank-name fields in sync for
+  // the existing views and file formats; do not guess that similar names are one bank.
+  function syncBanks(state) {
+    var banks = Array.isArray(state.banks) ? state.banks : (state.banks = []);
+    var byId = Object.create(null), byName = Object.create(null), next = 1;
+    function register(b) {
+      if (!b || typeof b.id !== 'string' || !b.id || typeof b.name !== 'string') throw new Error('Invalid bank record');
+      if (byId[b.id] || byName[b.name]) throw new Error('Duplicate bank ID or name: ' + b.name);
+      if (b.cap != null && !validCap(b.cap)) throw new Error('Invalid bank cap: ' + b.name);
+      byId[b.id] = b; byName[b.name] = b;
+    }
+    banks.forEach(register);
+    function get(name) {
+      if (byName[name]) return byName[name];
+      var id; do { id = 'bank-' + next++; } while (byId[id]);
+      var b = { id: id, name: name }; register(b); banks.push(b); return b;
+    }
+    function link(r) {
+      if (!r) return;
+      var b = r.bankId != null && r.bankId !== '' ? byId[r.bankId] : get(String(r.bank || ''));
+      if (!b) throw new Error('Unknown bank ID: ' + r.bankId);
+      r.bankId = b.id; r.bank = b.name;
+    }
+    (state.products || []).forEach(link); (state.existing || []).forEach(link);
+    var stash = state.stash || {};
+    (stash.offers || []).forEach(link); (stash.deposits || []).forEach(link);
+    if (state.tgBankId || state.tgBank) {
+      var b = state.tgBankId ? byId[state.tgBankId] : get(String(state.tgBank));
+      if (!b) throw new Error('Unknown savings bank ID: ' + state.tgBankId);
+      state.tgBankId = b.id; state.tgBank = b.name;
+    }
+    return state;
+  }
+  // Bank catalogues contain definitions only, not cash, contracts or planning settings.
+  function copyJSON(x) { return JSON.parse(JSON.stringify(x)); }
+  function pickFields(o, keys) { var x = {}; keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(o, k)) x[k] = o[k]; }); return x; }
+  var bankFields = ['id','name','cap'], productFields = ['id','bankId','label','term','rate','min','max','conv','on','procDays'];
+  function bankCatalogue(state, bankId) {
+    var s = copyJSON(state); syncBanks(s);
+    function selected(x) { return bankId == null || x.bankId === bankId; }
+    return { format: 'liquiplan-bank-catalogue', version: 1,
+      banks: s.banks.filter(function (b) { return bankId == null || b.id === bankId; }).map(function (b) { return pickFields(b, bankFields); }),
+      products: (s.products || []).filter(selected).map(function (p) { return pickFields(p, productFields); }),
+      parkedProducts: ((s.stash || {}).offers || []).filter(selected).map(function (p) { return pickFields(p, productFields); }) };
+  }
+  function validID(id) { return typeof id === 'string' && id.trim() !== ''; }
+  function validateCatalogue(obj) {
+    if (!obj || obj.format !== 'liquiplan-bank-catalogue' || obj.version !== 1 || !Array.isArray(obj.banks) || !Array.isArray(obj.products) || (obj.parkedProducts != null && !Array.isArray(obj.parkedProducts))) throw new Error('Expected a LiquiPlan bank catalogue (version 1)');
+    var bIds = new Set(), bNames = new Set(), pIds = new Set();
+    obj.banks.forEach(function (b) {
+      if (!b || !validID(b.id) || typeof b.name !== 'string' || bIds.has(b.id) || bNames.has(b.name) || (b.cap != null && !validCap(b.cap))) throw new Error('Invalid or duplicate bank: ' + (b && b.name));
+      bIds.add(b.id); bNames.add(b.name);
+    });
+    obj.products.concat(obj.parkedProducts || []).forEach(function (p) {
+      if (!p || !validID(p.id) || pIds.has(p.id) || !bIds.has(p.bankId)) throw new Error('Invalid, duplicate or unassigned product: ' + (p && p.id));
+      if (typeof p.term !== 'number' || !Number.isInteger(p.term) || p.term < 0 || !validCap(p.rate) || ['min','max','procDays'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.conv != null && ['simple','annual','compound'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw new Error('Invalid product terms: ' + p.id);
+      pIds.add(p.id);
+    });
+  }
+  // Atomic: work on a clone and reject rather than orphan holdings or pins.
+  // Legacy LiquiPlan rates exports contain a flat list of products and an overnight rate.
+  // Convert the catalogue by exact bank name, without importing private savings settings.
+  function isLegacyRates(obj) { return !!(obj && !obj.format && obj.v == null && obj.startDate == null && !('giro' in obj) && 'tgRate' in obj && Array.isArray(obj.products)); }
+  function legacyRatesCatalogue(state, obj) {
+    if(!isLegacyRates(obj)) throw new Error('Expected legacy rates JSON');
+    var s=copyJSON(state); syncBanks(s); var catalogue={format:'liquiplan-bank-catalogue',version:1,banks:[],products:[],parkedProducts:[]}, old=bankCatalogue(s), used=new Set(s.banks.map(function(b){return b.id;})), n=1;
+    function bank(name) { var b=s.banks.find(function(q){return q.name===name;}) || catalogue.banks.find(function(q){return q.name===name;}); if(!b){var id;do{id='legacy-bank-'+n++;}while(used.has(id));used.add(id);b={id:id,name:name};} if(!catalogue.banks.some(function(q){return q.id===b.id;}))catalogue.banks.push(pickFields(b,bankFields));return b; }
+    obj.products.forEach(function(p){if(!p || typeof p.bank!=='string')throw new Error('Invalid legacy product'); var b=bank(p.bank), q=pickFields(p,productFields);q.bankId=b.id;
+      if(!validID(q.id))throw new Error('Missing legacy product ID');
+      var other=old.products.concat(old.parkedProducts).find(function(x){return x.id===q.id;});if(other&&other.bankId!==q.bankId)throw new Error('Legacy product ID belongs to another bank: '+q.id);
+      catalogue.products.push(q);
+    });validateCatalogue(catalogue);return catalogue;
+  }
+  function importBankCatalogue(state, obj, mode) {
+    validateCatalogue(obj);
+    if (mode !== 'merge' && mode !== 'replace') throw new Error('Unknown import mode');
+    var s = copyJSON(state); syncBanks(s); s.stash = s.stash || {}; s.sec = s.sec || {};
+    var old = bankCatalogue(s), incoming = obj.products.concat(obj.parkedProducts || []), pIds = new Set(incoming.map(function(p){return p.id;})), oldProducts = old.products.concat(old.parkedProducts);
+    if (mode === 'merge') {
+      obj.banks.forEach(function(b) { if (s.banks.some(function(q){return q.name === b.name && q.id !== b.id;})) throw new Error('Bank name already exists with another ID: ' + b.name); });
+      incoming.forEach(function(p) { if (oldProducts.some(function(q){return q.id === p.id && q.bankId !== p.bankId;})) throw new Error('Product ID belongs to another bank: ' + p.id); });
+    }
+    var banks = mode === 'merge' ? old.banks.slice() : [];
+    obj.banks.forEach(function(b) { var idx = banks.findIndex(function(q){return q.id === b.id;}); var clean = pickFields(b,bankFields); if(idx < 0) banks.push(clean); else banks[idx] = clean; });
+    function combine(prev, next) {
+      // Keep original order for unchanged records; append new records.
+      if (mode === 'replace') return next.map(function(p){return pickFields(p,productFields);});
+      var byId = new Map(next.map(function(p){return [p.id,p];}));
+      var result = prev.filter(function(p){return !pIds.has(p.id) || byId.has(p.id);}).map(function(p){ if (!byId.has(p.id)) return p; var q=byId.get(p.id); byId.delete(p.id); return pickFields(q,productFields); });
+      byId.forEach(function(p){result.push(pickFields(p,productFields));}); return result;
+    }
+    s.banks = banks; s.products = combine(old.products,obj.products); s.stash.offers = combine(old.parkedProducts,obj.parkedProducts || []);
+    if (!s.stash.offers.length) delete s.stash.offers;
+    s.sec.offers = s.products.length > 0;
+    var ids = new Set(banks.map(function(b){return b.id;})), active = new Set(s.products.map(function(p){return p.id;})), all = new Set(s.products.concat(s.stash.offers || []).map(function(p){return p.id;}));
+    var holdings = (s.existing || []).concat(s.stash.deposits || []);
+    holdings.forEach(function(h){if(!ids.has(h.bankId) || (h.productId && (!all.has(h.productId) || !s.products.concat(s.stash.offers || []).some(function(p){return p.id===h.productId && p.bankId===h.bankId;})))) throw new Error('Import would orphan an existing holding: ' + (h.label || h.id));});
+    if(s.tgBankId && !ids.has(s.tgBankId)) throw new Error('Import would remove the bank of existing overnight savings');
+    (s.pins || []).forEach(function(p){if(!active.has(p.productId)) throw new Error('Import would orphan a pinned placement: ' + p.id);});
+    // Do not allow a referenced product to change its bank, even in replace mode.
+    oldProducts.forEach(function(p){var q=s.products.concat(s.stash.offers || []).find(function(x){return x.id===p.id;}); if(q && q.bankId!==p.bankId && (holdings.some(function(h){return h.productId===p.id;}) || (s.pins || []).some(function(h){return h.productId===p.id;}))) throw new Error('Import would move a referenced product: '+p.id);});
+    syncBanks(s); return s;
+  }
+  function validCap(v) { return typeof v === 'number' && isFinite(v) && v >= 0; }
+  function globalCap(v) { // older input files may contain numeric strings
+    if (typeof v === 'string' && v.trim()) v = +v;
+    return validCap(v) ? v : null;
+  }
+  // null means no limit; zero is a real cap. Individual caps override (not combine with) the global fallback.
+  function holdingsJSON(state) {
+    var s = copyJSON(state); syncBanks(s); var stash = s.stash || {};
+    var ids = new Set((s.existing || []).concat(stash.deposits || []).map(function(h){return h.bankId;})); if(s.tgBankId) ids.add(s.tgBankId);
+    var fields = ['id','bankId','productId','label','type','amount','rate','maturity','procDays'];
+    return {format:'liquiplan-holdings',version:1, banks:s.banks.filter(function(b){return ids.has(b.id);}).map(function(b){return pickFields(b,['id','name']);}),
+      giro:s.giro == null ? 0 : s.giro,tg:s.tg == null ? 0 : s.tg,tgRate:s.tgRate == null ? 0 : s.tgRate,tgBankId:s.tgBankId || null,
+      weekly:s.weekly || {on:false,nextDate:''},parkedWeekly:stash.weekly || null,
+      existing:(s.existing || []).map(function(h){return pickFields(h,fields);}),parkedDeposits:(stash.deposits || []).map(function(h){return pickFields(h,fields);})};
+  }
+  function importHoldings(state,obj) {
+    if(!obj || obj.format!=='liquiplan-holdings' || obj.version!==1 || !Array.isArray(obj.banks) || !Array.isArray(obj.existing) || !Array.isArray(obj.parkedDeposits) || !validCap(obj.giro) || !validCap(obj.tg) || typeof obj.tgRate!=='number' || !isFinite(obj.tgRate)) throw new Error('Expected LiquiPlan holdings (version 1)');
+    var s=copyJSON(state); syncBanks(s); s.stash=s.stash||{}; s.sec=s.sec||{};
+    var bankIds=new Set(), hIds=new Set(), products=(s.products||[]).concat(s.stash.offers||[]);
+    obj.banks.forEach(function(b){if(!b || !validID(b.id) || bankIds.has(b.id) || !s.banks.some(function(q){return q.id===b.id && q.name===b.name;})) throw new Error('Missing bank or bank ID/name mismatch: '+(b&&b.name)); bankIds.add(b.id);});
+    if(obj.tgBankId != null && !bankIds.has(obj.tgBankId)) throw new Error('Missing overnight savings bank');
+    function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(v))return false;var d=parseISO(v);return !!d&&d.m>=1&&d.m<=12&&d.d>=1&&d.d<=daysInMonth(d.y,d.m);}
+    function validate(h){if(!h || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validCap(h.procDays)) || (h.productId && !products.some(function(p){return p.id===h.productId && p.bankId===h.bankId;}))) throw new Error('Invalid or unassigned holding: '+(h&&h.id)); hIds.add(h.id); return pickFields(h,['id','bankId','productId','label','type','amount','rate','maturity','procDays']);}
+    function weekly(w){if(!w || typeof w.on!=='boolean' || !validDate(w.nextDate)) throw new Error('Invalid savings access settings'); return pickFields(w,['on','nextDate']);}
+    s.existing=obj.existing.map(validate); s.stash.deposits=obj.parkedDeposits.map(validate); if(!s.stash.deposits.length) delete s.stash.deposits;
+    s.giro=obj.giro;s.tg=obj.tg;s.tgRate=obj.tgRate;s.tgBankId=obj.tgBankId||undefined;s.tgBank='';s.weekly=weekly(obj.weekly);
+    if(obj.parkedWeekly!=null){if(!validCap(obj.parkedWeekly.tg)||typeof obj.parkedWeekly.tgRate!=='number'||!isFinite(obj.parkedWeekly.tgRate)) throw new Error('Invalid parked savings');s.stash.weekly=pickFields(obj.parkedWeekly,['tg','tgRate']);}else delete s.stash.weekly;
+    s.sec.deposits=s.existing.length>0;syncBanks(s);return s;
+  }
+  function bankLimit(P, bank) {
+    if (P.bankCaps && Object.prototype.hasOwnProperty.call(P.bankCaps, bank) && validCap(P.bankCaps[bank])) return P.bankCaps[bank];
+    return P.bankCap && P.bankCap.on ? globalCap(P.bankCap.cap) : null;
+  }
+  function hasBankCaps(P) {
+    return bankLimit(P, '') !== null || Object.keys(P.bankCaps || {}).some(function (b) { return validCap(P.bankCaps[b]); });
+  }
+
   function prepare(state, over) {
     over = over || {};
     var sd = parseISO(state.startDate) || { y: 2026, m: 11, d: 30 };
@@ -85,13 +225,21 @@
       denom: Math.max(1, num(state.denom, 100)),
       buffer: Math.max(0, num(state.buffer)),
       tax: { on: !!(state.tax && state.tax.on), rate: 0, allowance: 0 },
-      bankCap: { on: !!(state.bankCap && state.bankCap.on), cap: num(state.bankCap && state.bankCap.cap, 100000) },
+      bankCap: { on: !!(state.bankCap && state.bankCap.on), cap: globalCap(state.bankCap && state.bankCap.cap) },
+      bankCaps: Object.create(null),
       naiveReserve: Math.max(0, num(state.naiveReserve, 3)),
       trancheCap: { on: false, max: 0, left: 0 },
       needStartIdx: 0, months: [], need: [], recIn: [], recOut: [], oneIn: [], oneOut: [], extraNeed: [], extraIn: [],
       inflow: [], outflow: [], net: [], floor: [], manualMin: [], rTG: [], year: [], isDec: [],
       products: [], existing: [], pins: [], warnings: []
     };
+    var bankById = Object.create(null);
+    (state.banks || []).forEach(function (b) {
+      if (!b) return;
+      bankById[b.id] = b;
+      if (validCap(b.cap)) P.bankCaps[b.name] = b.cap;
+    });
+    function bankName(r) { return bankById[r.bankId] ? bankById[r.bankId].name : String(r.bank || ''); }
     if (P.tax.on) {
       var k = num(state.tax.church) / 100;
       var kest = 0.25 / (1 + 0.25 * k);
@@ -154,7 +302,7 @@
       var denom = P.denom;
       var mx = num(p.max, 0) > 0 ? num(p.max) : 1e7;
       P.products.push({
-        k: P.products.length, id: p.id, term: Math.round(num(p.term)), bank: String(p.bank || ''), conv: p.conv === 'annual' || p.conv === 'compound' ? p.conv : 'simple',
+        k: P.products.length, id: p.id, term: Math.round(num(p.term)), bank: bankName(p), conv: p.conv === 'annual' || p.conv === 'compound' ? p.conv : 'simple',
         min: Math.max(0, num(p.min)), max: mx, minU: Math.max(1, Math.ceil(Math.max(0, num(p.min)) / denom - 1e-9)), maxU: Math.floor(mx / denom + 1e-9),
         rate: rates, baseRate: num(p.rate)
       });
@@ -163,7 +311,7 @@
     (state.existing || []).forEach(function (x) {
       var d = parseISO(x.maturity), amt = num(x.amount); if (!d || amt <= 0) return;
       var ti = Math.max(0, ymIdx(d.y, d.m) - idx0);
-      P.existing.push({ id: x.id, label: String(x.label || ''), type: x.type || 'festgeld', bank: String(x.bank || ''), amount: amt, rate: num(x.rate) / 100, t: ti, date: d });
+      P.existing.push({ id: x.id, label: String(x.label || ''), type: x.type || 'festgeld', bank: bankName(x), amount: amt, rate: num(x.rate) / 100, t: ti, date: d });
     });
     // pinned placements
     (state.pins || []).forEach(function (pn) {
@@ -183,6 +331,7 @@
     parseISO: parseISO, iso: iso, pad: pad, ymOf: ymOf, ymIdx: ymIdx, dow: dow, daysInMonth: daysInMonth, addDays: addDays, cmpDate: cmpDate,
     easter: easter, holidays: holidays, isBusinessDay: isBusinessDay, nextBusinessDay: nextBusinessDay, prevBusinessDay: prevBusinessDay,
     firstBusinessDay: firstBusinessDay, penultimateBusinessDay: penultimateBusinessDay,
-    SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi
+    SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi,
+    syncBanks: syncBanks, bankCatalogue: bankCatalogue, isLegacyRates: isLegacyRates, legacyRatesCatalogue: legacyRatesCatalogue, holdingsJSON: holdingsJSON, importHoldings: importHoldings, importBankCatalogue: importBankCatalogue, bankLimit: bankLimit, hasBankCaps: hasBankCaps
   };
 })(typeof self !== 'undefined' ? self : globalThis);

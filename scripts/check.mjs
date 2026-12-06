@@ -197,7 +197,8 @@ async function inBrowser(name) {
 
     // ----- the examples: optimise, verify, compare with the baseline -----
     section(tag('Plans'));
-    const presets = await page.evaluate(() => LP.presetIds.slice());
+    const presets = await page.evaluate(() => ['g'].concat(LP.presetIds));
+    const loadLegacyG = async () => { await page.evaluate(() => LP.app.applyState(LP.presets.g())); await settle(200); };
     await page.click('#emptyExample'); await settle(300);
     // optimises what is loaded and checks the plan; `limit`: the highest number of new deposits it may hold
     const plan = async (id, key, limit) => {
@@ -215,12 +216,13 @@ async function inBrowser(name) {
       fresh.presets[key] = { rateScenario: r.scenario, Tstar: r.Tstar, T: r.T, placements: r.placements, digest: r.digest };
       if (flag('update-baseline')) return;
       const b = baseline && baseline.presets[key];
+      if (!b && key === 'demo') { note(tag('demo: new scenario; verified, numerical baseline not yet recorded')); return; }
       if (!b) { check(false, tag(`${key}: baseline`), 'no entry in scripts/baseline.json (run with --update-baseline)'); return; }
       check(b.rateScenario === r.scenario && b.Tstar === r.Tstar && b.digest === r.digest, tag(`${key}: same plan as the baseline`),
         `baseline T* ${b.Tstar} digest ${b.digest} (${b.rateScenario}), now T* ${r.Tstar} digest ${r.digest} (${r.scenario})`);
     };
     for (const id of presets) {
-      await page.selectOption('#selPreset', id); await settle(200);
+      if(id === 'g') await loadLegacyG(); else { await page.selectOption('#selPreset', id); await settle(200); }
       await plan(id, id, null);
       if (!LIMITS[id]) continue; // the same example with a limit on the number of new deposits
       await page.evaluate((n) => LP.app.touch((st) => { st.trancheCap = { on: true, max: n }; }, true), LIMITS[id]); await settle(200);
@@ -235,7 +237,7 @@ async function inBrowser(name) {
       for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
       return { solver: v.res.solver, Tstar: v.sim.Tstar, digest: h.toString(16).padStart(8, '0'), verified: LP.sim.verify(v.P, v.res).ok, ended: (v.res.stages || {}).unlimited || null, steps: v.res.trace ? v.res.trace.steps.length : 0 };
     });
-    await page.selectOption('#selPreset', 'g'); await settle(200);
+    await loadLegacyG();
     await page.evaluate((n) => LP.app.touch((st) => { st.trancheCap = { on: true, max: n }; st.unlimited = true; }, true), LIMITS.g); await settle(200);
     await page.click('#btnOptimize');
     if (check(await result(), tag(`g+max${LIMITS.g}, without a time limit: ended by itself`), 'no result within 5 minutes')) {

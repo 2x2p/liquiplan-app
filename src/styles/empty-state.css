@@ -16,7 +16,7 @@
 .empty-state:not(.ready) .es-ready, .empty-state.ready .es-empty { display: none; }
 @media (max-width: 720px) { .es-acts { width: 100%; } .es-acts .btn { flex: 1 1 100%; min-height: 44px; } }
 /* blank slate (no data yet): the toolbar keeps only Optimise (inactive), the handbook, language and theme; no inputs panel, no placeholder tiles */
-#app.blank:not(.wiz) .top .ctl > :not(#btnOptimize):not(#btnHandbook):not(.seg):not(.theme-switch) { display: none !important; }
+#app.blank:not(.wiz) .top .ctl > :not(#btnOptimize):not(#btnHandbook):not(.seg):not(.theme-switch):not(#menuExport) { display: none !important; }
 #app.blank:not(.wiz) .shell { grid-template-columns: minmax(0, 1fr); }
 #app.blank:not(.wiz) .side, #app.blank:not(.wiz) .scrim, #app.blank:not(.wiz) .kpis { display: none !important; }
 .btn.cta[disabled] { background: var(--fill); color: var(--muted); box-shadow: none; opacity: 1; } /* greyed out: nothing to optimise yet */

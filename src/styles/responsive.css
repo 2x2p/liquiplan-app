@@ -44,3 +44,5 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+@media (max-width:720px) { #app.wiz #menuExport, #app.blank #menuExport { grid-column:1 / -1; } .menu-pop { max-width:calc(100vw - 32px); min-width:min(260px,calc(100vw - 32px)); max-height:65vh; overflow-y:auto; } }

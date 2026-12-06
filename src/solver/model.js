@@ -60,7 +60,7 @@
 
     // ----- fixed tranches: existing holdings and pinned placements -----
     var Fcash = new Float64Array(T + 2), Fmat = new Float64Array(T + 2), Fint = new Float64Array(T + 2), Fplace = new Float64Array(T + 2);
-    var Fopen = 0, bankIdx = {}, banks = [], Fbank = [];
+    var Fopen = 0, bankIdx = Object.create(null), banks = [], Fbank = [];
     function bankOf(name) { if (!(name in bankIdx)) { bankIdx[name] = banks.length; banks.push(name); Fbank.push(new Float64Array(T + 1)); } return bankIdx[name]; }
     P.existing.forEach(function (x) {
       var b = bankOf(x.bank);
@@ -120,7 +120,7 @@
     P.existing.forEach(function (x) { capBound += x.amount * (1 + x.rate * x.t / 12); });
     capBound *= 1.6;
     var bankTerms = null;
-    var capOn = P.bankCap.on && P.bankCap.cap > 0;
+    var capOn = LP.core.hasBankCaps(P);
     if (capOn) { bankTerms = {}; }
     for (var tau = 0; tau <= T; tau++) {
       for (k = 0; k < K; k++) {
@@ -176,7 +176,7 @@
         for (var key in co) M.add(bRow[+key], c, co[key]);
         for (var ky in tx) M.add(qRow[+ky], c, tx[ky]);
         if (wcoef) { wealthIdx.push(c); wealthVal.push(wcoef); }
-        if (capOn) {
+        if (capOn && LP.core.bankLimit(P, pr.bank) !== null) {
           var b = bankOf(pr.bank);
           (bankTerms[b] = bankTerms[b] || []).push({ c: c, from: tau, to: Math.min(T, tau + L - 1) });
         }
@@ -203,7 +203,7 @@
     // ----- optional cap per bank (deposit guarantee); rows are added lazily via opt.capKeys ('bank|month') -----
     var capInfo = null;
     if (capOn) {
-      capInfo = { names: banks, terms: bankTerms, fixed: Fbank, cap: P.bankCap.cap, D: D, T: T };
+      capInfo = { names: banks, terms: bankTerms, fixed: Fbank, caps: banks.map(function (name) { return LP.core.bankLimit(P, name); }), D: D, T: T };
       for (var bn in bankTerms) {
         var list = bankTerms[bn], fb = Fbank[+bn], months = [];
         if (opt.capKeys) { for (var tk = 0; tk <= T; tk++) if (opt.capKeys[banks[+bn] + '|' + tk]) months.push(tk); }
@@ -214,7 +214,7 @@
           months = Object.keys(starts).map(Number);
         }
         for (var mi = 0; mi < months.length; mi++) {
-          var tt = months[mi], rr = M.row('k' + bn + '_' + tt, -INF, Math.max(0, (P.bankCap.cap - fb[tt]) / D)), cnt = 0;
+          var tt = months[mi], rr = M.row('k' + bn + '_' + tt, -INF, Math.max(0, (capInfo.caps[+bn] - fb[tt]) / D)), cnt = 0;
           for (var a = 0; a < list.length; a++) if (list[a].from <= tt && tt <= list[a].to) { M.add(rr, list[a].c, 1); cnt++; }
           if (!cnt) M.rows.pop();
         }
@@ -264,7 +264,7 @@
       // the exposure can only rise in a month in which a tranche starts: only those months need a row
       for (a = 0; a < list.length; a++) { var v = x[list[a].c]; if (v > 1e-9) { peak[list[a].from] = 1; for (t = list[a].from; t <= list[a].to; t++) expo[t] += v * ci.D; } }
       for (t = 1; t <= ci.T; t++) if (fb[t] > fb[t - 1]) peak[t] = 1;
-      for (t = 0; t <= ci.T; t++) if (peak[t] && expo[t] > 1e-6 && expo[t] + fb[t] > Math.max(ci.cap, fb[t]) + 1e-6 * (1 + ci.cap)) out.push(ci.names[+bn] + '|' + t);
+      for (t = 0; t <= ci.T; t++) if (peak[t] && expo[t] > 1e-6 && expo[t] + fb[t] > Math.max(ci.caps[+bn], fb[t]) + 1e-6 * (1 + ci.caps[+bn])) out.push(ci.names[+bn] + '|' + t);
     }
     return out;
   }

@@ -41,3 +41,6 @@
 /* there the page modes keep the analysis's toolbar height (--top-h) with the controls in the same place: what is pinned
    below it (the handbook's search) sits flush, and nothing in the toolbar moves when a mode opens or closes */
 @media (min-width: 1360px) { #app.wiz .top-in, #app.rp .top-in, #app.hb .top-in { min-height: calc(var(--top-h) - 1px); } #app.wiz .top .ctl, #app.rp .top .ctl, #app.hb .top .ctl { align-self: flex-end; } }
+
+.menu-pop .menu-heading { padding: 7px 10px 3px; font-size: 11px; color: var(--muted); font-weight: 600; border-top: 1px solid var(--line); }
+.menu-pop { max-height: 65vh; overflow-y: auto; }

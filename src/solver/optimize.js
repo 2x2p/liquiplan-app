@@ -53,7 +53,7 @@
     var planOf = function (r, integer) { return MD.placementsOf(r.M, r.x, integer); };
     var milpStep = function (T, r, o) { mark('milp', T, Object.assign({ ok: isPlan(r), status: r.status, obj: num(r.obj), bound: wLP, trail: r.trail, nodes: r.nodes, plan: isPlan(r) ? planOf(r, true) : null }, o)); };
     var askStep = function (T, r) { var y = r.status === 'feasible'; mark('ask', T, { ok: y ? true : r.status === 'infeasible' ? false : null, status: r.status, plan: y ? planOf(r, true) : null }); };
-    var capKeys = P.bankCap.on && P.bankCap.cap > 0 ? {} : null; // cap rows found violated so far (lazy constraints)
+    var capKeys = LP.core.hasBankCaps(P) ? Object.create(null) : null; // cap rows found violated so far (lazy constraints)
     // the dense embedded solver cannot carry many cap rows on a monthly grid: thin out the placement months for large models
     var K0 = P.products.length, grid = (capKeys && engine.active() === engine.embedded && H * K0 > 700) ? Math.ceil(H * K0 / 500) : 0, gridEv = eventMonths(P, H - 1);
     if (grid > 1) out.notes.push('grid_' + grid);

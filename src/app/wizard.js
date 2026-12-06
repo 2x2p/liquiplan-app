@@ -9,6 +9,7 @@
   // an edit inside the wizard never starts a calculation: it only marks the result as out of date
   function change(fn, rerender) {
     fn(A.state);
+    C.syncBanks(A.state);
     if (LP.presetIds.indexOf(A.state.presetId) >= 0) { A.state.presetId = 'custom'; A.fillSelects(); }
     syncScenario(A.state);
     A.save(); A.markStale();
@@ -22,7 +23,7 @@
   function newId(p) { return p + Date.now().toString(36) + (++uid); }
   function blank(key) {
     if (key === 'events') return { id: newId('v'), date: '', change: 0 };
-    if (key === 'deposits') return { id: newId('e'), label: '', type: 'festgeld', bank: '', amount: 0, rate: 0, maturity: '', procDays: 0 };
+    if (key === 'deposits') return { id: newId('e'), label: '', type: 'festgeld', bank: A.state.banks.length ? A.state.banks[0].name : '', bankId: A.state.banks.length ? A.state.banks[0].id : undefined, amount: 0, rate: 0, maturity: '', procDays: 0 };
     if (key === 'flows') return { id: newId('s'), name: '', kind: 'income', amount: 0, freq: 'm', start: '', end: '', idx: 0 };
     return { id: newId('p'), term: 0, rate: 0, bank: '', min: 0, max: 0, conv: 'simple', on: true, procDays: 0 };
   }
@@ -46,7 +47,7 @@
   function sortRows(s) { // rows are sorted once the input is committed
     var byDate = function (k) { return function (a, b) { return (a[k] || '9999').localeCompare(b[k] || '9999'); }; };
     s.rateEvents.sort(byDate('date')); s.existing.sort(byDate('maturity')); s.streams.sort(byDate('start'));
-    s.products.sort(function (a, b) { return ((+a.term || 1e9) - (+b.term || 1e9)); });
+    // Product display order is sorted within each bank; preserve calculation input order.
   }
 
   // ---------- controls ----------
@@ -109,11 +110,20 @@
           q('07b', t('q07b'), numIn(r.change, function (v) { change(function () { r.change = v; }); }, { id: 'wq07b' + i, step: 0.05, ph: '+0,25 / -0,25' }))];
       }, function (r) { return r.date ? A.dateStr(C.parseISO(r.date)) + ' · ' + (r.change > 0 ? '+' : '') + r.change + ' Pp' : ''; }, t('w_addEvent')));
     },
+    function (s, b) { // 4 banks and products (before holdings)
+      b.appendChild(q('', t('f_capOn'), yesNo(!!s.bankCap.on, function (v) { change(function (st) { st.bankCap.on = v; }, true); }, 'wBankCapOn')));
+      if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true}, function (v) { change(function (st) { st.bankCap.cap = v; }, true); })));
+      // Preserve parked offers from the legacy wizard; restoration is explicit.
+      if ((s.stash.offers || []).length) b.appendChild(el('button', {class: 'btn sm', type: 'button', text: t('bim_restoreOffers'), onclick: function () { change(function (st) { var ids = Object.create(null); st.products.forEach(function (p) { ids[p.id] = true; }); st.stash.offers.forEach(function (p) { if (!ids[p.id]) st.products.push(p); }); delete st.stash.offers; st.sec.offers = true; }, true); }}));
+      b.appendChild(A.bankEditor('wizard', change, W.render));
+      if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank'})));
+    },
     function (s, b) { // 4 ongoing deposits
       var on = secOn('deposits');
       b.appendChild(q('08', t('q08'), yesNo(on, function (v) { setSec('deposits', v); }, 'wq08')));
       if (on) b.appendChild(rows('deposits', function (r, i) {
-        return [q('', t('q08n'), txtIn(r.label, function (v) { change(function () { r.label = v; if (!r.bank) r.bank = v; }, true); }, { id: 'wq08n' + i, ph: 'Bank X' })),
+        return [q('', t('q08n'), txtIn(r.label, function (v) { change(function () { r.label = v; }, true); }, { id: 'wq08n' + i, ph: '' })),
+          q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i })),
           q('08a', t('q08a'), txtIn(r.maturity, function (v) { change(function () { r.maturity = v; }); }, { type: 'date', id: 'wq08a' + i })),
           q('08b', t('q08b'), numIn(r.amount, function (v) { change(function () { r.amount = v; }); }, { id: 'wq08b' + i, min: 0, eur: true, ph: '10.000' })),
           q('08c', t('q08c'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq08c' + i, min: 0, step: 1, ph: '3' }), t('w_procTip'))];
@@ -130,37 +140,9 @@
           q('09c', t('q09c'), selIn(r.freq || 'm', [['m', t('fr_m')], ['q', t('fr_q')], ['y', t('fr_y')]], function (v) { change(function () { r.freq = v; }); }, { id: 'wq09c' + i })),
           q('09d', t('q09d'), txtIn(r.end, function (v) { change(function () { r.end = v; }); }, { type: 'date', id: 'wq09d' + i }))];
       }, function (r) { return r.name; }, t('w_addFlow')));
-    },
-    function (s, b) { // 6 fixed-term offers
-      var on = secOn('offers');
-      b.appendChild(q('10', t('q10'), yesNo(on, function (v) { setSec('offers', v); }, 'wq10')));
-      if (on) b.appendChild(rows('offers', function (r, i) {
-        return [q('', t('q10n'), txtIn(r.bank, function (v) { change(function () { r.bank = v; }, true); }, { id: 'wq10n' + i, ph: 'Bank Y 12M' })),
-          q('10a', t('q10a'), numIn(r.min, function (v) { change(function () { r.min = v; }); }, { id: 'wq10a' + i, min: 0, eur: true, ph: '1.000' })),
-          q('10b', t('q10b'), numIn(r.term, function (v) { change(function () { r.term = Math.round(v); }, true); }, { id: 'wq10b' + i, min: 1, max: 240, step: 1, ph: '12' })),
-          q('10c', t('q10c'), numIn(r.rate, function (v) { change(function () { r.rate = v; }); }, { id: 'wq10c' + i, min: 0, step: 0.05, ph: '3,35' })),
-          q('10d', t('q10d'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq10d' + i, min: 0, step: 1, ph: '2' }), i === 0 ? t('w_procTip') : null)];
-      }, function (r) { return (r.bank || '') + (r.term ? ' · ' + r.term + ' ' + t('months_short') : '') + (r.rate ? ' · ' + A.pct(+r.rate) : ''); }, t('w_addOffer')));
-    },
-    function (s, b) { // JSON
-      b.classList.add('wiz-json');
-      var ta = el('textarea', { id: 'wizJson', spellcheck: 'false', 'aria-label': 'JSON', placeholder: '{ "format": "deposit-savings-planner", "version": 1, "input": { … } }' });
-      b.appendChild(el('p', { class: 'small muted', text: t('w_jsonHint') }));
-      b.appendChild(ta);
-      b.appendChild(el('div', { class: 'ctl', style: 'margin-top:8px' },
-        el('button', { class: 'btn', type: 'button', id: 'wizWrite', text: t('w_write'), onclick: function () { ta.value = JSON.stringify(A.state, null, 2); } }),
-        el('button', { class: 'btn', type: 'button', id: 'wizCopy', text: t('w_copy'), onclick: function () {
-          if (!ta.value) ta.value = JSON.stringify(A.state, null, 2);
-          var fb = function () { ta.select(); try { document.execCommand('copy'); A.toast(t('copied')); } catch (e) { /* stays selected */ } };
-          try { navigator.clipboard.writeText(ta.value).then(function () { A.toast(t('copied')); }, fb); } catch (e) { fb(); }
-        } }),
-        el('button', { class: 'btn primary', type: 'button', id: 'wizApply', text: t('w_apply'), onclick: function () {
-          var obj; try { obj = JSON.parse(ta.value); A.applyState(obj, true); } catch (e) { A.toast(t('badJson', { e: e.message }), true); return; }
-          A.toast(t('imported')); W.render();
-        } })));
     }
   ];
-  var TITLES = ['w_ch1', 'w_ch2', 'w_ch3', 'w_ch4', 'w_ch5', 'w_ch6', 'w_json'];
+  var TITLES = ['w_ch1', 'w_ch2', 'w_ch3', 'w_ch6', 'w_ch4', 'w_ch5'];
 
   W.seen = {}; W.menu = false;
   function narrow() { return window.matchMedia('(max-width: 720px)').matches; }
@@ -168,7 +150,8 @@
     var s = A.state;
     if (k === 0) return (+s.giro > 0 || +s.tg > 0 || +s.need > 0) ? 'ok' : t('w_reqShort');
     if (k === 1) return W.seen[1] ? 'ok' : t('w_reqShort');
-    if (k <= 5) { var key = ['events', 'deposits', 'flows', 'offers'][k - 2], n = secOn(key) ? (s[LIST[key]] || []).length : 0; return n ? String(n) : '–'; }
+    if (k === 3) return s.banks.length ? String(s.banks.length) : '–';
+    if (k <= 5) { var key = k === 2 ? 'events' : k === 4 ? 'deposits' : 'flows', n = secOn(key) ? (s[LIST[key]] || []).length : 0; return n ? String(n) : '–'; }
     return '';
   }
   W.render = function () {
@@ -178,7 +161,6 @@
     steps.innerHTML = '';
     for (i = 0; i < CH.length; i++) (function (k) {
       var meta = stepMeta(k);
-      if (k === 6) steps.appendChild(el('li', { class: 'sep', 'aria-hidden': 'true' }));
       steps.appendChild(el('li', null, el('button', { type: 'button', class: 'wiz-item', id: 'wizStep' + k, 'aria-current': k === W.step && !(W.menu && narrow()) ? 'step' : null, onclick: function () { W.menu = false; W.go(k); } },
         el('span', { class: 'no', text: k < 6 ? String(k + 1) : '{ }' }), el('span', { class: 'tt', text: t(TITLES[k]) }),
         meta === 'ok' ? el('span', { class: 'meta ok', title: t('w_doneShort') }, el('span', { class: 'sr', text: t('w_doneShort') })) : el('span', { class: 'meta', text: meta }),
@@ -219,8 +201,8 @@
   $('wizBack').onclick = function () { W.go(W.step - 1); };
   $('wizNext').onclick = function () { if (W.step >= 5) W.finish(); else W.go(W.step + 1); };
   $('wizToMenu').onclick = function () { W.menu = true; W.render(); window.scrollTo(0, 0); };
-  $('wizExample').onclick = function () { // fill the wizard with example G; nothing is calculated until the analysis is opened
-    var keep = A.lang; A.state = A.normalize(LP.presets.g()); A.state.lang = keep;
+  $('wizExample').onclick = function () { // fill the wizard with the demo scenario; nothing is calculated until the analysis is opened
+    var keep = A.lang; A.state = A.normalize(LP.presets.demo()); A.state.lang = keep;
     A.save(); A.fillSelects(); A.renderSide(); A.markStale(); W.seen = {}; W.step = 0; W.menu = narrow(); W.render(); A.toast(t('w_exampleLoaded'));
   };
   $('wizReset').onclick = reset;
