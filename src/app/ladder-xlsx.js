@@ -227,7 +227,9 @@
     }
 
     var typeOf = function (tr) { return tr.kind === 'existing' ? t('lx_tyEx') : tr.pinned ? t('lx_tyPin') : t('lx_tyNew'); };
-    var bankOf = function (tr) { var b = tr.bank || (tr.k >= 0 && P.products[tr.k] ? P.products[tr.k].id : ''); return tr.kind === 'existing' ? (tr.label && tr.label !== b ? (b ? b + ' · ' : '') + tr.label : b || t('lx_tyEx')) : b; };
+    var bankOf = function (tr) { // views/shared.js names the deposit: bank and product name (a holding: its label)
+      return LP.views.trancheBank(P, tr) || (tr.kind === 'existing' ? t('lx_tyEx') : tr.k >= 0 && P.products[tr.k] ? P.products[tr.k].id : '');
+    };
     var nameOf = function (tr) { return tr.kind === 'existing' ? bankOf(tr) : bankOf(tr) + ' · ' + t('lx_dep', { n: tr.term }); }; // the type stands beside it
     var trRow = function (i) { return TR.row0 + i; };
     var Tst = sim.Tstar, lastMonth = monthDate(P, H - 1), schedEnd = monthDate(P, M - 1);

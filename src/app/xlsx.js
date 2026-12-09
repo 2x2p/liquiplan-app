@@ -11,14 +11,15 @@
   var CONV = { simple: 'E', annual: 'J', compound: 'Z' };
 
   // ---------- data model of the workbook ----------
+  function depName(bank, label) { return LP.views.depName(bank, label); } // views/shared.js: how every place names a deposit
   function ladderRows(ctx) {
     var P = ctx.P, rows = [];
-    ctx.sim.tranches.forEach(function (tr) { if (tr.kind === 'existing') rows.push({ art: 'Bestand', pid: '', bank: tr.bank, e: 0, g: tr.amount, i: tr.term, base: tr.rate, delta: 0, conv: 'E', s: 0, label: tr.label }); });
+    ctx.sim.tranches.forEach(function (tr) { if (tr.kind === 'existing') rows.push({ art: 'Bestand', pid: '', bank: tr.bank, name: depName(tr.bank, tr.label), e: 0, g: tr.amount, i: tr.term, base: tr.rate, delta: 0, conv: 'E', s: 0, label: tr.label }); });
     ctx.sim.tranches.forEach(function (tr) { if (tr.kind === 'new' && tr.pinned) rows.push(newRow(P, tr, 'Fixiert')); });
     ctx.sim.tranches.forEach(function (tr) { if (tr.kind === 'new' && !tr.pinned) rows.push(newRow(P, tr, 'Neu')); });
     return rows;
   }
-  function newRow(P, tr, art) { var pr = P.products[tr.k]; return { art: art, pid: pr.id, bank: pr.bank, e: tr.start, g: tr.amount, i: pr.term, base: pr.baseRate / 100, delta: tr.rate - pr.baseRate / 100, conv: CONV[pr.conv], s: 1 }; }
+  function newRow(P, tr, art) { var pr = P.products[tr.k]; return { art: art, pid: pr.id, bank: pr.bank, name: depName(pr.bank, pr.label), e: tr.start, g: tr.amount, i: pr.term, base: pr.baseRate / 100, delta: tr.rate - pr.baseRate / 100, conv: CONV[pr.conv], s: 1 }; }
 
   // re-computation of the sheet formulas (independent of solver and simulator code)
   function mirror(ctx, rows) {
@@ -213,7 +214,7 @@
     var SR0 = 9; // first table row on the Solver sheet
     rows.forEach(function (rw, i) {
       var r = R0 + i, a = m.lad[i], ii = 'I' + r, L = 'L' + r, Hc = 'H' + r, stub = '(' + ii + '-12*INT((' + ii + '-1)/12))', yrs = 'INT((' + ii + '-1)/12)';
-      v(w4, 'A' + r, i + 1, INT); v(w4, 'B' + r, rw.art); v(w4, 'C' + r, rw.pid || rw.label || ''); v(w4, 'D' + r, rw.bank || '');
+      v(w4, 'A' + r, i + 1, INT); v(w4, 'B' + r, rw.art); v(w4, 'C' + r, rw.pid || rw.label || ''); v(w4, 'D' + r, (rw.art === 'Bestand' ? rw.bank : rw.name) || ''); // a holding's label stands in column C
       v(w4, 'E' + r, rw.e, INT); f(w4, 'F' + r, 'EDATE(Monat0,E' + r + ')', monthDate(rw.e), DAT);
       v(w4, 'G' + r, rw.g, EUR, BLUE);
       if (rw.art === 'Neu') f(w4, Hc, 'IF(Solver_Aktiv=1,Solver!C' + (SR0 + i) + ',G' + r + ')', a.H, EUR, GREEN); else f(w4, Hc, 'G' + r, a.H, EUR);
@@ -318,7 +319,7 @@
     f(w9, 'C4', 'IF(Tstar_Idx<0,0,INDEX(Liquidity!$N$' + R0 + ':$N$' + LR + ',Tstar_Idx+1)+SUM(' + lr('U') + '))', m.wealth, EUR2, BOLD).names = ['Vermoegen_Tstar'];
     v(w9, 'A5', T('T* (Monats-Index, fest)', 'T* (month index, fixed)')); v(w9, 'C5', Tst, INT, BLUE).names = ['Tstar_Idx'];
     head(w9, SR0 - 1, ['Nr', T('Art', 'Type'), T('Betrag (Entscheidungszelle)', 'Amount (decision cell)'), T('Tranche', 'Tranche'), '', T('Monats-Index', 'Month index'), T('Verfügbar − Sockel (≥ 0)', 'Available − buffer (≥ 0)')]);
-    rows.forEach(function (rw, i) { var r = SR0 + i; v(w9, 'A' + r, i + 1, INT); v(w9, 'B' + r, rw.art); v(w9, 'C' + r, rw.g, EUR, rw.art === 'Neu' ? BLUE : null); v(w9, 'D' + r, (rw.pid || rw.label || '') + ' · ' + rw.i + 'M · ' + P.months[Math.min(H - 1, rw.e)].key); });
+    rows.forEach(function (rw, i) { var r = SR0 + i; v(w9, 'A' + r, i + 1, INT); v(w9, 'B' + r, rw.art); v(w9, 'C' + r, rw.g, EUR, rw.art === 'Neu' ? BLUE : null); v(w9, 'D' + r, (rw.name || rw.pid || rw.label || '') + ' · ' + rw.i + 'M · ' + P.months[Math.min(H - 1, rw.e)].key); });
     var nCon = Math.max(0, Tst + 1);
     for (n = 0; n < nCon; n++) { var cr = SR0 + n; v(w9, 'F' + cr, n, INT); f(w9, 'G' + cr, 'INDEX(Liquidity!$P$' + R0 + ':$P$' + LR + ',F' + cr + '+1)-INDEX(Liquidity!$Q$' + R0 + ':$Q$' + LR + ',F' + cr + '+1)', m.Pv[n] - P.floor[n], EUR2, GREEN); }
     var eng = P.tax.on ? 1 : 2, adj = firstNew >= 0 ? 'Solver!$C$' + (SR0 + firstNew) + ':$C$' + (SR0 + lastNew) : null, lhs = nCon ? 'Solver!$G$' + SR0 + ':$G$' + (SR0 + nCon - 1) : null;
