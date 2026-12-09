@@ -141,13 +141,51 @@
   function isLegacyRates(obj) { return !!(obj && typeof obj === 'object' && !Array.isArray(obj) && Array.isArray(obj.products) && 'tgRate' in obj && Object.keys(obj).every(function (k) { return legacyKeys.indexOf(k) >= 0; })); }
   function legacyRatesCatalogue(state, obj) {
     if(!isLegacyRates(obj)) throw new Error('Expected legacy rates JSON');
-    var s=copyJSON(state); syncBanks(s); var catalogue={format:'liquiplan-bank-catalogue',version:1,banks:[],products:[],parkedProducts:[]}, old=bankCatalogue(s), used=new Set(s.banks.map(function(b){return b.id;})), n=1;
-    function bank(name) { var b=s.banks.find(function(q){return q.name===name;}) || catalogue.banks.find(function(q){return q.name===name;}); if(!b){var id;do{id='legacy-bank-'+n++;}while(used.has(id));used.add(id);b={id:id,name:name};} if(!catalogue.banks.some(function(q){return q.id===b.id;}))catalogue.banks.push(pickFields(b,bankFields));return b; }
-    obj.products.forEach(function(p){if(!p || typeof p.bank!=='string')throw new Error('Invalid legacy product'); var b=bank(p.bank), q=pickFields(p,productFields);q.bankId=b.id;
-      if(!validID(q.id))throw new Error('Missing legacy product ID');
-      var other=old.products.concat(old.parkedProducts).find(function(x){return x.id===q.id;});if(other&&other.bankId!==q.bankId)throw new Error('Legacy product ID belongs to another bank: '+q.id);
-      catalogue.products.push(q);
-    });validateCatalogue(catalogue);return catalogue;
+    var s = copyJSON(state); syncBanks(s);
+    var old = bankCatalogue(s), oldAll = old.products.concat(old.parkedProducts), stash = s.stash || {};
+    var known = Object.create(null), byId = Object.create(null), byName = Object.create(null), used = new Set();
+    oldAll.forEach(function (p) { known[p.id] = p; used.add(p.id); });
+    s.banks.forEach(function (b) { byId[b.id] = b; byName[b.name] = b; });
+    // The rows 1.5 read, read the way 1.5 read them (applyRates): a row without a term of at least one month was
+    // left out, numbers are coerced, an empty maximum is 100.000 €, and a row without an id is given a free one.
+    var rows = obj.products.filter(function (p) { return p && +p.term >= 1; }).map(function (p) {
+      var q = { id: validID(p.id) ? p.id : null, bank: String(p.bank || ''), term: Math.round(+p.term), rate: +p.rate || 0, min: +p.min || 0, max: +p.max || 100000, conv: ['simple', 'annual', 'compound'].indexOf(p.conv) >= 0 ? p.conv : 'simple', on: p.on !== false };
+      if (q.id) used.add(q.id); return q;
+    });
+    var n = 1; rows.forEach(function (q) { if (!q.id) { while (used.has('p' + n)) n++; q.id = 'p' + n; used.add(q.id); } });
+    // In 1.5 a product's bank was only the name typed next to it, so a changed name renames that bank when nothing
+    // else depends on the old name: the bank has no other product, no holding, is not the overnight bank, the new
+    // name is not taken, and no other row of the file still uses the old name.
+    var renames = Object.create(null), renamedTo = Object.create(null);
+    function holds(id) { return (s.existing || []).concat(stash.deposits || []).some(function (h) { return h && h.bankId === id; }); }
+    rows.forEach(function (q) {
+      var p = known[q.id], cur = p && byId[p.bankId];
+      if (!cur || cur.name === q.bank || renames[cur.id] != null) return;
+      if (oldAll.some(function (x) { return x.id !== q.id && x.bankId === cur.id; }) || holds(cur.id) || s.tgBankId === cur.id) return;
+      if (byName[q.bank] || renamedTo[q.bank] != null || rows.some(function (r) { return r !== q && r.bank === cur.name; })) return;
+      renames[cur.id] = q.bank; renamedTo[q.bank] = cur.id;
+    });
+    // every bank of the plan stays in the catalogue, so that the conversion itself orphans no holding
+    var catalogue = { format: 'liquiplan-bank-catalogue', version: 1, banks: s.banks.map(function (b) { var c = pickFields(b, bankFields); if (renames[b.id] != null) c.name = renames[b.id]; return c; }), products: [], parkedProducts: [] };
+    var k = 1, added = Object.create(null);
+    function bankFor(name) {
+      if (renamedTo[name] != null) return renamedTo[name];
+      if (byName[name] && renames[byName[name].id] == null) return byName[name].id;
+      if (!added[name]) { var id; do { id = 'legacy-bank-' + k++; } while (byId[id]); byId[id] = { id: id, name: name }; added[name] = id; catalogue.banks.push({ id: id, name: name }); }
+      return added[name];
+    }
+    var fileIds = new Set();
+    rows.forEach(function (q) {
+      var p = known[q.id], bankId = bankFor(q.bank);
+      if (p && p.bankId !== bankId) throw new Error('Legacy product ID belongs to another bank: ' + q.id);
+      var c = { id: q.id, bankId: bankId, term: q.term, rate: q.rate, min: q.min, max: q.max, conv: q.conv, on: q.on };
+      if (p && p.label != null) c.label = p.label; // fields a rates file never had stay as they are
+      if (p && p.procDays != null) c.procDays = p.procDays;
+      catalogue.products.push(c); fileIds.add(q.id);
+    });
+    // parked offers were never part of a rates file: they stay (one that the file names becomes an offer again)
+    catalogue.parkedProducts = old.parkedProducts.filter(function (p) { return !fileIds.has(p.id); });
+    validateCatalogue(catalogue); return catalogue;
   }
   function importBankCatalogue(state, obj, mode) {
     validateCatalogue(obj);

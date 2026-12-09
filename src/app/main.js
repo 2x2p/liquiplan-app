@@ -68,13 +68,16 @@
         var legacy = LP.core.isLegacyRates(obj);
         if (legacy) obj = LP.core.legacyRatesCatalogue(A.state, obj);
         var next = LP.core.importBankCatalogue(A.state, obj, mode), renamed = obj.banks.filter(function (b) {
-          return A.state.banks.some(function (q) { return q.id === b.id && q.name !== b.name; });
+          return A.state.banks.some(function (x) { return x.id === b.id && x.name !== b.name; });
+        }).map(function (b) {
+          return A.state.banks.find(function (x) { return x.id === b.id; }).name + ' → ' + b.name;
         });
-        if (renamed.length && !window.confirm(t('bim_confirmRename') + '\n' + renamed.map(function (b) {
-          return A.state.banks.find(function (q) { return q.id === b.id; }).name + ' → ' + b.name;
-        }).join('\n'))) return false;
-        if (legacy && !window.confirm(t('bim_legacyRatesConfirm'))) return false;
-        if (mode === 'replace' && !window.confirm(t('bim_confirmReplace'))) return false;
+        if (legacy) { // one question that says what a 1.5 rates file changes and what it leaves alone
+          if (!window.confirm(t(mode === 'merge' ? 'imp_ratesMerge' : 'imp_ratesReplace') + (renamed.length ? '\n\n' + t('imp_ratesRename') + '\n' + renamed.join('\n') : ''))) return false;
+        } else {
+          if (renamed.length && !window.confirm(t('bim_confirmRename') + '\n' + renamed.join('\n'))) return false;
+          if (mode === 'replace' && !window.confirm(t('bim_confirmReplace'))) return false;
+        }
         applyPartial(next);
       });
   }
