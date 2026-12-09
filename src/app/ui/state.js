@@ -27,6 +27,12 @@
     s.weekly = Object.assign({ on: +s.tg > 0 || +s.tgRate > 0, nextDate: '' }, s.weekly || {});
     ['products', 'existing', 'streams', 'oneoffs', 'pins', 'rateEvents'].forEach(function (key) { if (!Array.isArray(s[key])) s[key] = []; s[key].forEach(function (r, i) { if (!r.id) r.id = key[0] + Date.now().toString(36) + i; }); });
     ['overrides', 'stash', 'sec'].forEach(function (key) { if (!s[key] || typeof s[key] !== 'object') s[key] = {}; });
+    // parked offers and deposits need ids as well: the catalogue and holdings files name every record by its id
+    [['offers', 'products', 'q'], ['deposits', 'existing', 'd']].forEach(function (k) {
+      var list = s.stash[k[0]]; if (!Array.isArray(list)) return;
+      var taken = {}, n = 0; s[k[1]].concat(list).forEach(function (r) { if (r && r.id) taken[r.id] = 1; });
+      list.forEach(function (r) { if (r && typeof r === 'object' && !r.id) { var id; do { id = k[2] + Date.now().toString(36) + (n++); } while (taken[id]); taken[id] = 1; r.id = id; } });
+    });
     if (C.scenariosFor(s).indexOf(s.rateScenario) < 0) s.rateScenario = 'current';
     C.syncBanks(s);
     s.v = 1;

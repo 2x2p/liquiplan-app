@@ -117,6 +117,9 @@
       parkedProducts: ((s.stash || {}).offers || []).filter(selected).map(function (p) { return pickFields(p, productFields); }) };
   }
   function validID(id) { return typeof id === 'string' && id.trim() !== ''; }
+  // A term is a whole number of months up to 240, as in the bank editor; 0 is a product whose term is not entered
+  // yet (a new row in the wizard, an emptied field), which the plan leaves out.
+  function validTerm(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 240; }
   function validateCatalogue(obj) {
     if (!obj || obj.format !== 'liquiplan-bank-catalogue' || obj.version !== 1 || !Array.isArray(obj.banks) || !Array.isArray(obj.products) || (obj.parkedProducts != null && !Array.isArray(obj.parkedProducts))) throw new Error('Expected a LiquiPlan bank catalogue (version 1)');
     var bIds = new Set(), bNames = new Set(), pIds = new Set();
@@ -126,7 +129,7 @@
     });
     obj.products.concat(obj.parkedProducts || []).forEach(function (p) {
       if (!p || !validID(p.id) || pIds.has(p.id) || !bIds.has(p.bankId)) throw new Error('Invalid, duplicate or unassigned product: ' + (p && p.id));
-      if (typeof p.term !== 'number' || !Number.isInteger(p.term) || p.term < 0 || !validCap(p.rate) || ['min','max','procDays'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.conv != null && ['simple','annual','compound'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw new Error('Invalid product terms: ' + p.id);
+      if (!validTerm(p.term) || !validCap(p.rate) || ['min','max','procDays'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.conv != null && ['simple','annual','compound'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw new Error('Invalid product terms: ' + p.id);
       pIds.add(p.id);
     });
   }
@@ -196,7 +199,11 @@
     obj.banks.forEach(function(b){if(!b || !validID(b.id) || bankIds.has(b.id) || !s.banks.some(function(q){return q.id===b.id && q.name===b.name;})) throw new Error('Missing bank or bank ID/name mismatch: '+(b&&b.name)); bankIds.add(b.id);});
     if(obj.tgBankId != null && !bankIds.has(obj.tgBankId)) throw new Error('Missing overnight savings bank');
     function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(v))return false;var d=parseISO(v);return !!d&&d.m>=1&&d.m<=12&&d.d>=1&&d.d<=daysInMonth(d.y,d.m);}
-    function validate(h){if(!h || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validCap(h.procDays)) || (h.productId && !products.some(function(p){return p.id===h.productId && p.bankId===h.bankId;}))) throw new Error('Invalid or unassigned holding: '+(h&&h.id)); hIds.add(h.id); return pickFields(h,['id','bankId','productId','label','type','amount','rate','maturity','procDays']);}
+    // a holding is a label (text), one of the two kinds the app knows, an amount, a rate and a maturity
+    function validate(h){
+      var bad = !h || typeof h !== 'object' || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validCap(h.procDays)) || (h.label!=null && typeof h.label!=='string') || (h.type!=null && h.type!=='festgeld' && h.type!=='spar');
+      if(bad || (h.productId && !products.some(function(p){return p.id===h.productId && p.bankId===h.bankId;}))) throw new Error('Invalid or unassigned holding: '+(h&&h.id));
+      hIds.add(h.id); return pickFields(h,['id','bankId','productId','label','type','amount','rate','maturity','procDays']);}
     function weekly(w){if(!w || typeof w.on!=='boolean' || !validDate(w.nextDate)) throw new Error('Invalid savings access settings'); return pickFields(w,['on','nextDate']);}
     s.existing=obj.existing.map(validate); s.stash.deposits=obj.parkedDeposits.map(validate); if(!s.stash.deposits.length) delete s.stash.deposits;
     s.giro=obj.giro;s.tg=obj.tg;s.tgRate=obj.tgRate;s.tgBankId=obj.tgBankId||undefined;s.tgBank='';s.weekly=weekly(obj.weekly);
