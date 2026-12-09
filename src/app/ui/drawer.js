@@ -10,7 +10,7 @@
       inp = el('select', { id: id, 'data-names': o.names }); // names: 'bank' or 'product' when the options are those (see A.refreshNames)
       o.options.forEach(function (op) { inp.appendChild(el('option', { value: op[0], text: op[1] })); });
       inp.value = String(o.value);
-    } else if (!o.type || o.type === 'number') inp = A.numField({ id: id, value: o.value, min: o.min, max: o.max, eur: o.eur, blank: o.value == null, empty: Object.prototype.hasOwnProperty.call(o, 'empty') ? o.empty : 0 }, o.set);
+    } else if (!o.type || o.type === 'number') inp = A.numField({ id: id, value: o.value, min: o.min, max: o.max, eur: o.eur, blank: o.value == null, empty: Object.prototype.hasOwnProperty.call(o, 'empty') ? o.empty : 0, noNeg: o.noNeg, bad: o.bad }, o.set);
     else inp = el('input', { id: id, type: o.type, value: o.value == null ? '' : o.value });
     if (o.type && o.type !== 'number') inp.addEventListener('change', function () { o.set(inp.value); });
     return el('label', { class: 'f', for: id }, el('span', { html: o.label }), inp);
@@ -81,7 +81,7 @@
     function btn(label, fn, disabled) { return el('button', { type: 'button', class: 'btn sm', text: label, onclick: fn, disabled: !!disabled }); }
     function num(label, o, k, opt, fix) { // a number of a bank or product, stored as `fix` makes it and shown as stored
       opt = opt || {};
-      var f = field({ label: label, value: o[k] == null ? opt.dflt : o[k], min: opt.min, max: opt.max, eur: opt.eur, empty: 'empty' in opt ? opt.empty : 0, set: function (v) {
+      var f = field({ label: label, value: o[k] == null ? opt.dflt : o[k], min: opt.min, max: opt.max, eur: opt.eur, noNeg: opt.noNeg, bad: opt.bad, empty: 'empty' in opt ? opt.empty : 0, set: function (v) {
         if (opt.set && opt.set(v) === false) return;
         update(o, k, fix ? fix(v) : v); f.lastChild.value = A.numStr(o[k], opt.eur);
       } });
@@ -112,7 +112,7 @@
         update(b, 'name', v); nameF.lastChild.value = v;
       } });
       var children = [key(nameF, bk + ':name'), key(check(t('bim_individual'), individual, function (v) { edit(function () { if (v) b.cap = inherited === null ? 100000 : inherited; else delete b.cap; }); }), bk + ':individual'),
-        individual ? key(num(t('f_cap'), b, 'cap', { min: 0, eur: true, empty: null, set: function (v) { if (v == null) { edit(function () { delete b.cap; }); return false; } } }), bk + ':cap') : null, // an empty field returns to the global limit
+        individual ? key(num(t('f_cap'), b, 'cap', { min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { if (v == null) { edit(function () { delete b.cap; }); return false; } } }), bk + ':cap') : null, // an empty field returns to the global limit
         el('div', { class: 'bim-actions' }, key(btn(t('bim_addProduct'), function () { edit(function (st) { var p = {id: nextId('p', st.products.concat((st.stash || {}).offers || [])), bankId: b.id, bank: b.name, label: '', term: 12, rate: 0, min: 0, max: 0, conv: 'simple', on: true, procDays: 0}; st.products.push(p); st.sec.offers = true; opened[bk] = opened['p:' + p.id] = true; }); }), bk + ':addProduct'),
           key(btn(t('bim_duplicateBank'), function(){ edit(function(st){var c=JSON.parse(JSON.stringify(b)); c.id=nextId('bank-',st.banks); c.name=copyName(b.name,st.banks,'name'); st.banks.push(c); [st.products,(st.stash||{}).offers||[]].forEach(function(list){list.filter(function(p){return p.bankId===b.id;}).forEach(function(p){var q=JSON.parse(JSON.stringify(p));q.id=nextId('p',allProducts(st));q.bankId=c.id;q.bank=c.name;list.push(q);});}); opened['b:'+c.id]=true;}); }), bk + ':duplicate'),
           key(btn(t('bim_removeBank'), function () { if (!usedBank(b) && window.confirm(t('bim_confirmRemoveBank',{name:b.name,n:productCount(b)}))) edit(function (st) { st.products=st.products.filter(function(p){return p.bankId!==b.id;}); if(st.stash.offers) st.stash.offers=st.stash.offers.filter(function(p){return p.bankId!==b.id;}); st.sec.offers=st.products.length>0; st.banks.splice(st.banks.indexOf(b), 1); }); }, usedBank(b)), bk + ':remove')),
@@ -227,7 +227,7 @@
       el('div', { class: 'f2' }, field({ id: 'in-church', label: t('f_church'), type: 'select', value: s.tax.church, options: [[0, t('ch0')], [8, t('ch8')], [9, t('ch9')]], set: function (v) { touch(function (st) { st.tax.church = +v; }); } }),
         field({ id: 'in-allow', label: A.term('spb', t('f_allow')), type: 'select', value: s.tax.allowance, options: [[1000, '1.000'], [2000, '2.000'], [0, '0']], set: function (v) { touch(function (st) { st.tax.allowance = +v; }); } })),
       check(A.term('esi', t('f_capOn')), s.bankCap.on, function (v) { touch(function (st) { st.bankCap.on = v; }, true); }, 'in-capon'),
-      (function (f) { f.lastChild.placeholder = t('bim_uncapped'); return f; })(field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, set: function (v) { touch(function (st) { st.bankCap.cap = v; }, true); } })) // an empty field is no limit: say so
+      (function (f) { f.lastChild.placeholder = t('bim_uncapped'); return f; })(field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { touch(function (st) { st.bankCap.cap = v; }, true); } })) // an empty field is no limit: say so
     ]));
     body.appendChild(group('solver', t('grp_solver'), isOpen('solver', false), [
       check(A.term('maxdep', t('f_maxOn')), s.trancheCap.on, function (v) { touch(function (st) { st.trancheCap.on = v; }); }, 'in-maxon'),

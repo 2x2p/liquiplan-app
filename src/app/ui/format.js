@@ -56,14 +56,15 @@
     return new Intl.DateTimeFormat(loc(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(d.y, d.m - 1, d.d))).replace('.', '') + ' ' + s;
   };
   A.css = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
-  /* A number field. o: { id, value, min, max, eur, ph, label, blank (show the value as empty), empty (value of an empty field) }.
-     A valid entry is echoed back in the app's format, so the reader sees what was understood. Text that is not a
-     number is flagged and never stored: the last valid value stays in force. */
+  /* A number field. o: { id, value, min, max, eur, ph, label, blank (show the value as empty), empty (value of an empty field),
+     noNeg (refuse a negative number instead of raising it to min), bad (key of the message for refused text, default n_bad) }.
+     A valid entry is echoed back in the app's format. Refused text is flagged and never stored: the last valid value stays. */
   A.numField = function (o, set) {
     var inp = el('input', { type: 'text', id: o.id, inputmode: o.min != null && o.min >= 0 ? 'decimal' : null, autocomplete: 'off', spellcheck: 'false', placeholder: o.ph, 'aria-label': o.label, value: o.blank ? '' : A.numStr(o.value, o.eur) });
     inp.addEventListener('change', function () {
       var v = A.parseNum(inp.value, o.eur);
-      if (v !== v) { inp.setAttribute('aria-invalid', 'true'); A.toast(t('n_bad', { v: inp.value.slice(0, 24) }), true); return; }
+      if (v !== v || (o.noNeg && v < 0)) { inp.setAttribute('aria-invalid', 'true'); A.toast(t(o.bad || 'n_bad', { v: inp.value.slice(0, 24) }), true); return; }
+      if (o.noNeg && v === 0) v = 0; // "-0" is the limit 0
       inp.removeAttribute('aria-invalid');
       if (v == null) v = o.empty;
       else { if (o.min != null && v < o.min) v = +o.min; if (o.max != null && v > o.max) v = +o.max; inp.value = A.numStr(v, o.eur); }

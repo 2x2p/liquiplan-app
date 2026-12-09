@@ -112,7 +112,7 @@
     },
     function (s, b) { // 4 banks and products (before holdings)
       b.appendChild(q('', t('f_capOn'), yesNo(!!s.bankCap.on, function (v) { change(function (st) { st.bankCap.on = v; }, true); }, 'wBankCapOn')));
-      if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true, ph: t('bim_uncapped')}, function (v) { change(function (st) { st.bankCap.cap = v; }, true); })));
+      if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true, noNeg: true, bad: 'bim_badLimit', ph: t('bim_uncapped')}, function (v) { change(function (st) { st.bankCap.cap = v; }, true); })));
       // Preserve parked offers from the legacy wizard; restoration is explicit.
       if ((s.stash.offers || []).length) b.appendChild(el('button', {class: 'btn sm', type: 'button', text: t('bim_restoreOffers'), onclick: function () { change(function (st) { var ids = Object.create(null); st.products.forEach(function (p) { ids[p.id] = true; }); st.stash.offers.forEach(function (p) { if (!ids[p.id]) st.products.push(p); }); delete st.stash.offers; st.sec.offers = true; }, true); }}));
       b.appendChild(A.bankEditor('wizard', change));
