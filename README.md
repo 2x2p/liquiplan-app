@@ -155,7 +155,7 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 - **Step by step**: a page of its own, like the wizard, that replays the decisions the optimiser took for the plan on screen, one at a time, with the list of steps beside it and *Back* / *Next* below. Three ways in: the *Step by step* button in the toolbar (an icon only in windows from 721 to 1519 px wide), *See how this was found* in the *Liquidity secured until* tile, and the button in the Methodology section. Without a current result (none yet, or the inputs have changed since), each of them runs **Optimise** first and opens the page when the run is over. On phones the list and the step take turns: *All steps* leads to the list, a tap on a step opens it. ← and → move one step, Home and End jump to the first and the last, and Escape, *Analysis* in the toolbar or *Back to the analysis* on the last step lead back.
 - **Handbook**: *Handbook* in the toolbar opens the in-app handbook, a page of its own like the wizard. Above the analysis the button is an icon only in windows from 721 to 1599 px wide; it is also there, with its label, on the blank slate and in the wizard. The blank slate (*New here? …*), the Methodology section (*Explained in the handbook*) and the foot of the page link into it as well. Sixteen chapters in five groups: *Getting started* (*What Liquiplan is*, *Quick start*), *Using Liquiplan* (*Entering your data*, *Reading the results*, *How-tos*, *Your data and privacy*), *Background* (*How the optimiser thinks*), *Theory* (*Linear programming in one picture*, *The ladder as a linear model*, *One goal after another*, *Whole steps and minimum amounts*, *Why the result can be trusted*) and *Reference* (*Frequently asked questions* with 17 questions, *Glossary*, *What's new*, *Disclaimer*). From 721 px width (in windows at least 520 px high) the title and the search stay in place while a chapter scrolls. The search above the chapter finds every word, with or without umlauts (`uber` and `ueber` both find *über*); ↑ / ↓ and Enter pick a result, and outside the theory chapters the words are marked in the section it opens. `/` jumps into the search, Escape clears it, and Escape anywhere else closes the handbook, as does the toolbar button, which reads *Analysis* while the handbook is open (*Wizard* if it was opened from the wizard).
 - **Handbook addresses** (in German, like the code: *Handbuch*): `#handbuch` opens the handbook (the chapter list on phones, otherwise the chapter read last, at first *What Liquiplan is*), `#handbuch/<chapter>` a chapter, `#handbuch/<chapter>/<section>` a section, and `#handbuch/<section-id>` finds a section by its id alone. Any part can be linked to: the app opened at `…/liquiplan-app/#handbuch/quick` starts on the quick start. Every chapter opened is a step in the browser history: Back goes back through the chapters and finally out of the handbook, and after leaving it, Back opens it again.
-- **Version and What's new**: the foot of the page shows the version (*Version 1.5*), which links to *What's new*, the handbook chapter that lists the changes of each version, newest first.
+- **Version and What's new**: the foot of the page shows the version (*Version 1.6*), which links to *What's new*, the handbook chapter that lists the changes of each version, newest first.
 - **Ladder spreadsheet**: *Download* in the head of *Building blocks of the deposit ladder* saves a small workbook (.xlsx, for Excel and Google Sheets) with every deposit of the plan, on three sheets. *Tranches* lists them with type, bank, term, placement and maturity month, principal, rate, interest convention, total interest, payout at maturity, effective yield and the interest that falls within the plan, with totals and principal-weighted averages. *Monthly* and *Yearly* show each tranche as a roll-forward per month and per calendar year: opening balance + placement + capitalised interest + repayment = closing balance, plus the interest it pays out. Above the tranches stand their totals, the cash view of the liquid accounts (placements flow out, repayments and interest flow in) and check rows that must be 0. Amounts are in accounting format, every derived cell is a live formula with its value stored, and the ladder's bars are drawn as conditional formats in the app's colours. The sheets are dressed as a financial model: navy bands for titles and column heads, blue bars for sections, a light blue row for each tranche and the grand total, pale yellow for inputs (blue text), lines above subtotals and totals, and dividers beside the *Total* column. A line in the info panel of *Tranches* says that the workbook holds fixed-term deposits only: its interest is the deposits' interest, which the *Interest until T\** tile shows as *of which deposits*, while the tile's total also counts the interest on overnight money. For a deposit with annual interest, *Payout at maturity* is what arrives in the maturity month; *Total payout* in the app's tranche details adds the interest paid out on the anniversaries. In German the sheets are *Tranchen*, *Monatsplan* and *Jahresplan*. The button is greyed out while there is no result, during a run and while the results are out of date; pressed then, it says why.
 - **Numbers**: every number field accepts a decimal comma or a decimal point, whatever language the browser is set to (`3,12` and `3.12` are the same rate). In amounts, `10.000` and `10,000` both mean ten thousand. The field echoes back what it understood, and text that is not a number is flagged and ignored instead of being read as 0.
 - **Export / import**: the menu is in the toolbar, also on the blank slate and in the wizard. It holds *Download HTML* (the app with your inputs embedded), *Download Excel* (a workbook with live formulas, the whole model in nine sheets; the ladder spreadsheet above is the lean one) and three kinds of JSON file: the **complete plan**, the **bank file** (banks and products without any balance: *Export all banks* or *Export bank*; *Import banks — update / add* or *— replace all*) and the **holdings file** (balances, the overnight account and existing deposits: *Export holdings*, *Import holdings — replace all*). Every import checks the whole file first and then changes everything or nothing. One that would leave a holding or a pinned tranche without its bank or product is refused with the reason, and one that replaces something asks first and lists what it replaces. A rates file from version 1.5 or earlier still imports, through *Import banks*. The formats are described under [State format](#state-format).
@@ -189,7 +189,7 @@ The code and UI use German finance terms. The English UI translates them; here t
 
 This section follows the data from your inputs to the plan on screen. Each heading names the function that does the work; the links jump to the line in the source file.
 
-### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L215)
+### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L269)
 
 Everything runs on a **monthly grid** `t = 0 … H−1`. Month 0 is the first month that starts on or after the start date. `prepare(state)` turns the input state into a plain problem object `P`:
 
@@ -277,7 +277,7 @@ The progress dialog shows these stages live while the app optimises, followed by
 
 #### A limit on the number of new deposits
 
-With `state.trancheCap` on, [`prepare()`](src/core/core.js#L215) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
+With `state.trancheCap` on, [`prepare()`](src/core/core.js#L269) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
 
 1. The plan without the limit is worked out exactly as described above. If it holds at most `left` deposits, it is the result: a limit that does not bind changes nothing, down to the last placement.
 2. Otherwise ([code](src/solver/optimize.js#L208)) the result keeps that plan's month, number of deposits and wealth as `res.free`, the yardstick for what the limit costs, and the search starts again with `maxNew = left` in every integer model.
@@ -368,19 +368,19 @@ The step-by-step view ([`A.replay`](src/app/views/replay.js#L20)) builds its lis
 - the plan at that step as month-end balances: simulated with `LP.sim.run()` and drawn with the main chart's own functions ([`drawPlan()`](src/app/views/replay.js#L287)). A horizon probe shows the path without new deposits, with the months from there to the one asked about tinted, and a step without a plan of its own shows the latest one, faded. When the integer search found at least three better plans, the chart opens instead on the search progress: the wealth of the best plan so far over the search nodes, against the best case of the LP ([`drawSearch()`](src/app/views/replay.js#L316)); a switch shows the balances,
 - a few key figures, and *Under the hood*: for each kind of solver call the backend, the size of the linear system, its rows and columns by kind, pivots, nodes and the status ([`renderHood()`](src/app/views/replay.js#L429)).
 
-### 7. From months to calendar dates: [`trancheDates()`](src/app/views/ladder.js#L8)
+### 7. From months to calendar dates: [`trancheDates()`](src/app/views/ladder.js#L10)
 
-The model thinks in months; the action list needs real dates. A placement for month *t* has to be **ordered by the penultimate business day of the previous month** ([`penultimateBusinessDay()`](src/core/core.js#L51)), is **valued on the first business day** of month *t*, and matures on the next business day after `term` months. Business days exclude weekends, German nationwide holidays ([`holidays()`](src/core/core.js#L34), with Easter from the anonymous Gregorian algorithm) and 24/31 December. The standing transfer of next month's need from overnight money to the current account follows the same T+1 rule. [`buildActions()`](src/app/views/actions.js#L7) turns all of this into the grouped to-do table.
+The model thinks in months; the action list needs real dates. A placement for month *t* has to be **ordered by the penultimate business day of the previous month** ([`penultimateBusinessDay()`](src/core/core.js#L51)), is **valued on the first business day** of month *t*, and matures on the next business day after `term` months. Business days exclude weekends, German nationwide holidays ([`holidays()`](src/core/core.js#L34), with Easter from the anonymous Gregorian algorithm) and 24/31 December. The standing transfer of next month's need from overnight money to the current account follows the same T+1 rule. [`buildActions()`](src/app/views/actions.js#L8) turns all of this into the grouped to-do table.
 
-### 8. Excel export: [`LP.xlsx.build()`](src/app/xlsx.js#L70)
+### 8. Excel export: [`LP.xlsx.build()`](src/app/xlsx.js#L71)
 
 The workbook is written with ExcelJS and post-processed with JSZip. It has nine sheets: `Cover`, `Inputs`, `CashFlows`, `Ladder`, `Liquidity`, `Gap`, `Scenarios`, `Charts`, `Solver`.
 
 - Derived cells are **real formulas** on named input cells (the blue cells, mostly on `Inputs`), so you can change an amount or a rate in Excel and the sheets follow.
-- [`mirror()`](src/app/xlsx.js#L24) recomputes every formula column in plain JS, row by row, the way Excel will. Those values are stored as cached results, so the file shows correct numbers even before Excel recalculates. A third independent implementation of the bookkeeping, compared in the self-test.
+- [`mirror()`](src/app/xlsx.js#L25) recomputes every formula column in plain JS, row by row, the way Excel will. Those values are stored as cached results, so the file shows correct numbers even before Excel recalculates. A third independent implementation of the bookkeeping, compared in the self-test.
 - Native **DrawingML charts** are injected into the zip.
 - The `Solver` sheet comes with **pre-filled Excel Solver settings** (`solver_*` defined names) to re-run stage 2 (maximise wealth at a fixed T\*) inside Excel, with step-by-step instructions.
-- [`sensitivity()`](src/app/xlsx.js#L61) re-simulates the plan under parallel rate shifts.
+- [`sensitivity()`](src/app/xlsx.js#L62) re-simulates the plan under parallel rate shifts.
 
 ### 9. The ladder spreadsheet: [`LP.ladderXlsx.build()`](src/app/ladder-xlsx.js#L101)
 
@@ -484,7 +484,7 @@ If you want to read the code end to end, this is the order in which it executes 
 
 1. [`A.run()`](src/app/views/pipeline.js#L74): cancels older runs, shows progress, calls `solveState` for the chosen scenario, then for every other scenario in the background.
 2. [`A.solveState()`](src/app/views/pipeline.js#L18): `prepare` on the main thread, simulates the baselines and the no-placement horizon (`loHint`), sends the job to the worker and verifies the result.
-3. [`S.solve()`](src/app/ui/solver-client.js#L68) → worker message `solve` → [`prepare()`](src/core/core.js#L215) → [`optimize()`](src/solver/optimize.js#L35).
+3. [`S.solve()`](src/app/ui/solver-client.js#L68) → worker message `solve` → [`prepare()`](src/core/core.js#L269) → [`optimize()`](src/solver/optimize.js#L35).
 4. `optimize()` calls [`buildModel()`](src/solver/model.js#L53) for each stage and hands it to [`Engine.lp`](src/solver/engine.js#L35) / [`Engine.milp`](src/solver/engine.js#L62). After each decision it adds a step to the trace.
 5. The result returns to `solveState`, goes through [`verify()`](src/app/sim.js#L114), and lands in `A.view`.
 6. [`renderAll()`](src/app/views/render.js#L38) draws KPIs, charts, ladder, waterfall, actions, scenarios and grid from `A.view`.
@@ -533,13 +533,13 @@ The theory texts use `$…$` for inline and `$$…$$` for display formulas (TeX,
 | [`isBusinessDay`, `nextBusinessDay`, `prevBusinessDay`](src/core/core.js#L43) | Business-day logic for order, value and maturity dates |
 | [`penultimateBusinessDay`](src/core/core.js#L51) | Order deadline for placements and the monthly transfer |
 | [`scenariosFor`](src/core/core.js#L58) / [`scenarioRate`](src/core/core.js#L59) | Available rate scenarios and the rate of a product in month *t* under a scenario |
-| [`prepare`](src/core/core.js#L1) | Input state → problem object `P` (timeline, rates, products with bank name and product name, holdings, pins, the limits per bank as `P.bankCap` and `P.bankCaps`, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
-| [`syncBanks`](src/core/core.js#L1) | Makes the bank records the authority: gives every product, holding and the overnight account a `bankId` (by exact name for records from before 1.6) and writes the bank's name back into their `bank` field. Throws on a duplicate id or name, an invalid limit or an unknown `bankId` |
-| [`bankCatalogue`](src/core/core.js#L1) / [`holdingsJSON`](src/core/core.js#L1) | Build the bank file (all banks or one) and the holdings file from a state, field by field from a fixed list |
-| [`importBankCatalogue`](src/core/core.js#L1) / [`importHoldings`](src/core/core.js#L1) | Apply such a file to a copy of the state and return the copy, or throw: nothing changes unless the whole file fits. They refuse an import that would leave a holding, a pin or the overnight account without its bank or product |
-| [`isLegacyRates`](src/core/core.js#L1) / [`legacyRatesCatalogue`](src/core/core.js#L1) | Recognise the rates file of 1.5 and earlier and turn it into a bank file for this plan |
-| [`fail`](src/core/core.js#L1) | Builds every refusal: an `Error` with an English message, a `code` and, in `info`, the names it concerns. The app translates by code |
-| [`bankLimit`](src/core/core.js#L1) / [`hasBankCaps`](src/core/core.js#L1) | The limit that applies to a bank (`null`: none), and whether any limit is in force |
+| [`prepare`](src/core/core.js#L269) | Input state → problem object `P` (timeline, rates, products with bank name and product name, holdings, pins, the limits per bank as `P.bankCap` and `P.bankCaps`, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
+| [`syncBanks`](src/core/core.js#L76) | Makes the bank records the authority: gives every product, holding and the overnight account a `bankId` (by exact name for records from before 1.6) and writes the bank's name back into their `bank` field. Throws on a duplicate id or name, an invalid limit or an unknown `bankId` |
+| [`bankCatalogue`](src/core/core.js#L118) / [`holdingsJSON`](src/core/core.js#L233) | Build the bank file (all banks or one) and the holdings file from a state, field by field from a fixed list |
+| [`importBankCatalogue`](src/core/core.js#L197) / [`importHoldings`](src/core/core.js#L242) | Apply such a file to a copy of the state and return the copy, or throw: nothing changes unless the whole file fits. They refuse an import that would leave a holding, a pin or the overnight account without its bank or product |
+| [`isLegacyRates`](src/core/core.js#L148) / [`legacyRatesCatalogue`](src/core/core.js#L149) | Recognise the rates file of 1.5 and earlier and turn it into a bank file for this plan |
+| [`fail`](src/core/core.js#L110) | Builds every refusal: an `Error` with an English message, a `code` and, in `info`, the names it concerns. The app translates by code |
+| [`bankLimit`](src/core/core.js#L261) / [`hasBankCaps`](src/core/core.js#L265) | The limit that applies to a bank (`null`: none), and whether any limit is in force |
 
 ### `core/presets.js` – examples and the spec JSON reader (`LP.presets`, `LP.wizardJson`)
 
@@ -623,16 +623,16 @@ In load order: `dom.js`, `state.js`, `format.js`, `tooltip.js`, `solver-client.j
 |---|---|
 | [`A.CDN`](src/app/ui/dom.js#L7) | The pinned addresses of every library the page loads (see [Dependencies](#dependencies-and-deployment)) |
 | [`el`](src/app/ui/dom.js#L18) | Builds a DOM element from a tag, properties and children; used for nearly all markup the scripts create |
-| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L36) | Fill defaults, turn bank names into bank records ([`syncBanks`](src/core/core.js#L1)) and keep the old meaning of the global limit for plans saved before 1.6; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L32)) |
-| [`A.save`](src/app/ui/state.js#L43) | Debounced save to `localStorage` |
+| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L46) | Fill defaults, turn bank names into bank records ([`syncBanks`](src/core/core.js#L76)) and keep the old meaning of the global limit for plans saved before 1.6; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L42)) |
+| [`A.save`](src/app/ui/state.js#L78) | Debounced save to `localStorage` |
 | [`t`](src/app/ui/format.js#L7), [`A.eur`](src/app/ui/format.js#L15), [`A.monthLabel`](src/app/ui/format.js#L52), … | Translation and number/date formatting |
 | [`S.start`](src/app/ui/solver-client.js#L11), [`S.solve`](src/app/ui/solver-client.js#L68), [`S.arm`](src/app/ui/solver-client.js#L30), [`S.onMsg`](src/app/ui/solver-client.js#L42) | Solver client: worker from Blob, job queue, watchdog, main-thread fallback. `onMsg` also keeps the interim result and the best plan a search without a time limit reports |
 | [`S.finishEarly`](src/app/ui/solver-client.js#L78) | Ends a search without a time limit: resolves the job with the interim result and the best plan reported, and restarts the worker |
 | [`A.parseNum`](src/app/ui/format.js#L25) / [`A.numField`](src/app/ui/format.js#L62) | Read a typed number with either decimal sign; the one number field used by the drawer, the wizard and the monthly grid. With `noNeg` a negative number is refused like text that is not a number (the limit fields) |
-| [`A.renderSide`](src/app/ui/drawer.js#L86) | The input drawer (basics, need and buffer, banks and products, holdings, payments, one-offs, pins, tax and cap, and *Optimisation and baseline* with the limit on new deposits and the search without a time limit) |
-| [`A.bankEditor`](src/app/ui/drawer.js#L1) | The editor for banks and their products, shared by the wizard and the drawer. A value edit is stored without redrawing, and titles and lists follow in place ([`A.refreshNames`](src/app/ui/drawer.js#L1)), so the focus and the next click survive. Adding, removing, duplicating and moving redraw and put the focus back |
-| [`A.productName`](src/app/ui/drawer.js#L1) / [`A.noBankHint`](src/app/ui/drawer.js#L1) | A product as lists show it (bank · product name · term · rate); the hint shown while no bank has a name |
-| [`A.setAside`](src/app/ui/state.js#L1) | Saved inputs that could not be read: list them, read one, drop one. `loadState` puts them there instead of overwriting them |
+| [`A.renderSide`](src/app/ui/drawer.js#L159) | The input drawer (basics, need and buffer, banks and products, holdings, payments, one-offs, pins, tax and cap, and *Optimisation and baseline* with the limit on new deposits and the search without a time limit) |
+| [`A.bankEditor`](src/app/ui/drawer.js#L53) | The editor for banks and their products, shared by the wizard and the drawer. A value edit is stored without redrawing, and titles and lists follow in place ([`A.refreshNames`](src/app/ui/drawer.js#L39)), so the focus and the next click survive; the global limit fields do the same through [`A.refreshBankTitles`](src/app/ui/drawer.js#L52). Adding, removing, duplicating and moving redraw and put the focus back |
+| [`A.productName`](src/app/ui/drawer.js#L47) / [`A.noBankHint`](src/app/ui/drawer.js#L49) | A product as lists show it (bank · product name · term · rate); the hint shown while no bank has a name |
+| [`A.setAside`](src/app/ui/state.js#L66) | Saved inputs that could not be read: list them, read one, drop one. `loadState` puts them there instead of overwriting them |
 
 ### `app/views/` – pipeline and result views
 
@@ -646,15 +646,15 @@ One file per result view, plus `shared.js` (what the views have in common), `ren
 | [`renderMain`](src/app/views/timeline.js#L61) | Liquidity and locked-capital area chart (ECharts) |
 | [`balances`](src/app/views/timeline.js#L16), [`balanceItems`](src/app/views/timeline.js#L8), [`balanceOption`](src/app/views/timeline.js#L48) | The parts of that chart for one simulated plan: series and tooltip, legend entries, chart options. Shared by the main chart and the step-by-step view |
 | [`renderStrat`](src/app/views/strategies.js#L9) | Strategy comparison |
-| [`renderLadder`](src/app/views/ladder.js#L39), [`trancheDates`](src/app/views/ladder.js#L8), [`trancheTotals`](src/app/views/ladder.js#L19) | Ladder (Gantt) and tranche details |
-| [`xlsxBlock`](src/app/views/ladder.js#L31) / [`syncXlsx`](src/app/views/ladder.js#L32) | As `A.ladXlsxBlock`: why the ladder spreadsheet cannot be downloaded right now (no result, a run in progress, results out of date), or nothing. As `A.syncLadXlsx`: the *Download* button's state to match, `aria-disabled` with the reason as its title; the pipeline calls it whenever a run starts or ends or the inputs change |
+| [`renderLadder`](src/app/views/ladder.js#L41), [`trancheDates`](src/app/views/ladder.js#L10), [`trancheTotals`](src/app/views/ladder.js#L21) | Ladder (Gantt) and tranche details |
+| [`xlsxBlock`](src/app/views/ladder.js#L33) / [`syncXlsx`](src/app/views/ladder.js#L34) | As `A.ladXlsxBlock`: why the ladder spreadsheet cannot be downloaded right now (no result, a run in progress, results out of date), or nothing. As `A.syncLadXlsx`: the *Download* button's state to match, `aria-disabled` with the reason as its title; the pipeline calls it whenever a run starts or ends or the inputs change |
 | [`renderWf`](src/app/views/waterfall.js#L18) | Cash-flow waterfall |
-| [`buildActions`](src/app/views/actions.js#L7) / [`renderActions`](src/app/views/actions.js#L24) | Dated action list |
+| [`buildActions`](src/app/views/actions.js#L8) / [`renderActions`](src/app/views/actions.js#L27) | Dated action list |
 | [`renderScen`](src/app/views/scenarios.js#L7) | Scenario chart and table |
 | [`renderGrid`](src/app/views/grid.js#L6) / [`setOv`](src/app/views/grid.js#L32) | Monthly grid with editable overrides |
 | [`renderAll`](src/app/views/render.js#L38) | Draws every view from `A.view`, or the blank slate and the ready card when there is no result yet |
-| [`chart`](src/app/views/shared.js#L19) / [`toggleLegend`](src/app/views/shared.js#L36) | One ECharts instance per chart element; legends whose entries switch a series on and off |
-| [`V.depName`](src/app/views/shared.js#L1) / [`V.trancheBank`](src/app/views/shared.js#L1) | The name of a deposit, the same in every view and both spreadsheets: bank · product name, or whichever of the two exists; for a tranche of the plan, from its product or from its holding |
+| [`chart`](src/app/views/shared.js#L19) / [`toggleLegend`](src/app/views/shared.js#L49) | One ECharts instance per chart element; legends whose entries switch a series on and off |
+| [`V.depName`](src/app/views/shared.js#L71) / [`V.trancheBank`](src/app/views/shared.js#L71) | The name of a deposit, the same in every view and both spreadsheets: bank · product name, or whichever of the two exists; for a tranche of the plan, from its product or from its holding |
 | [`runOpen`](src/app/views/progress.js#L90) / [`runStep`](src/app/views/progress.js#L47) | The progress dialog: opens for a run and ticks off the solver's stages. The stages of the limit on new deposits and of the search without a time limit are listed only when the setting is on; the latter shows its round, the search nodes and the best plan so far |
 | [`A.abortRun`](src/app/views/pipeline.js#L62) / [`A.keepRun`](src/app/views/pipeline.js#L57) | Cancels a run (what is on screen stays); ends a search without a time limit and continues with its best plan |
 | [`A.replay.open`](src/app/views/replay.js#L520) / [`close`](src/app/views/replay.js#L511) / [`runDone`](src/app/views/replay.js#L526) | Enter and leave the step-by-step view. Without a current result `open` runs the optimisation first, and `runDone` opens the view once that run is complete |
@@ -666,10 +666,10 @@ One file per result view, plus `shared.js` (what the views have in common), `ren
 
 | Function | Purpose |
 |---|---|
-| [`ladderRows`](src/app/xlsx.js#L14) | Tranches → rows of the `Ladder` sheet |
-| [`mirror`](src/app/xlsx.js#L24) | JS re-computation of every sheet formula (cached values + self-test) |
-| [`sensitivity`](src/app/xlsx.js#L61) | Plan re-simulated under parallel rate shifts |
-| [`build`](src/app/xlsx.js#L70) | Writes the nine sheets, charts and Solver names |
+| [`ladderRows`](src/app/xlsx.js#L15) | Tranches → rows of the `Ladder` sheet |
+| [`mirror`](src/app/xlsx.js#L25) | JS re-computation of every sheet formula (cached values + self-test) |
+| [`sensitivity`](src/app/xlsx.js#L62) | Plan re-simulated under parallel rate shifts |
+| [`build`](src/app/xlsx.js#L71) | Writes the nine sheets, charts and Solver names |
 
 ### `app/ladder-xlsx.js` – the ladder spreadsheet (`LP.ladderXlsx`)
 
@@ -686,7 +686,7 @@ One file per result view, plus `shared.js` (what the views have in common), `ren
 
 | Function | Purpose |
 |---|---|
-| [`W.render`](src/app/wizard.js#L157), [`W.go`](src/app/wizard.js#L176), [`W.show`](src/app/wizard.js#L178), [`W.finish`](src/app/wizard.js#L189) | Chapter navigation; edits only mark results stale, they never start a calculation |
+| [`W.render`](src/app/wizard.js#L162), [`W.go`](src/app/wizard.js#L181), [`W.show`](src/app/wizard.js#L183), [`W.finish`](src/app/wizard.js#L194) | Chapter navigation; edits only mark results stale, they never start a calculation |
 | [`rows`](src/app/wizard.js#L69), [`q`](src/app/wizard.js#L65), [`yesNo`](src/app/wizard.js#L60) | Repeating row editors, numbered questions and yes/no switches. "No" parks rows in `state.stash` instead of deleting them |
 
 ### `app/handbook.js` – the handbook page (`A.handbook`)
@@ -735,12 +735,12 @@ In load order: `theory-de.js` and `theory-en.js` (the texts, `LP.hb.theoryText`)
 | [`A.xlsxLibs`](src/app/export.js#L45) | Loads ExcelJS and then JSZip, once, for the full Excel export and the self-test |
 | [`A.exportXlsx`](src/app/export.js#L50) | Builds and saves the full Excel workbook |
 | [`ladderCtx`](src/app/export.js#L61) / [`A.exportLadderXlsx`](src/app/export.js#L62) | What the ladder spreadsheet is built from (plan, simulation, language, scenario name, time); the *Download* button's handler, which says why when the download is blocked and checks again after loading the library, in case the result changed meanwhile |
-| [`applyState`](src/app/main.js#L1) | Import of a complete plan (own format, or version 1 of the `deposit-savings-planner` format). The new state replaces the old one only after it has been drawn; otherwise the old one is put back |
-| [`importBanks`](src/app/main.js#L1) | The two bank imports (update / add, replace all), a rates file of 1.5 included, with their confirmations |
-| [`explain`](src/app/main.js#L1) / [`fileKind`](src/app/main.js#L1) | Turn a refusal from `LP.core` into a sentence in the UI language by its `code`; recognise a file that belongs to another import |
-| [`saveAside`](src/app/main.js#L1) / [`dropAside`](src/app/main.js#L1) | The notice for saved inputs that were set aside: save them as a file, or discard them |
+| [`applyState`](src/app/main.js#L55) / [`importPlan`](src/app/main.js#L84) | Import of a complete plan (own format, or version 1 of the `deposit-savings-planner` format). The new state replaces the old one only after it has been drawn; otherwise the old one is put back. `importPlan` is what the dialog calls: it asks before a plan that holds data is replaced, and only once the file has been read and drawn without error |
+| [`importBanks`](src/app/main.js#L122) | The two bank imports (update / add, replace all), a rates file of 1.5 included, with their confirmations |
+| [`explain`](src/app/main.js#L47) / [`fileKind`](src/app/main.js#L25) | Turn a refusal from `LP.core` into a sentence in the UI language by its `code`; recognise a file that belongs to another import |
+| [`saveAside`](src/app/main.js#L148) / [`dropAside`](src/app/main.js#L154) | The notice for saved inputs that were set aside: save them as a file, or discard them |
 | [`A.selftest`](src/app/selftest.js#L7) | The self-test described above |
-| [`wire`](src/app/main.js#L85) / [start-up](src/app/main.js#L154) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
+| [`wire`](src/app/main.js#L170) / [start-up](src/app/main.js#L154) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
 
 ## State format
 
@@ -748,7 +748,7 @@ Liquiplan reads and writes three kinds of JSON file, all from *Export / import*:
 
 ### The complete plan
 
-*Export complete plan (JSON)* writes every input as one object. It is the same object the app keeps in `localStorage` and embeds in a downloaded HTML file, and it is the optimiser's input: [`prepare()`](src/core/core.js#L1) turns it into the problem.
+*Export complete plan (JSON)* writes every input as one object. It is the same object the app keeps in `localStorage` and embeds in a downloaded HTML file, and it is the optimiser's input: [`prepare()`](src/core/core.js#L269) turns it into the problem.
 
 | Field | Meaning |
 |---|---|
@@ -776,7 +776,7 @@ Liquiplan reads and writes three kinds of JSON file, all from *Export / import*:
 | `sec`, `stash` | The wizard's section switches `{events, deposits, flows, offers}`, and the records a "No" has parked: `stash.offers`, `stash.deposits`, `stash.flows`, `stash.events`, `stash.weekly` |
 | `lang`, `presetId`, `wizDone` | Interface state: the language, the example that was loaded, whether the wizard was finished |
 
-**Which limit applies to a bank** ([`bankLimit`](src/core/core.js#L1)):
+**Which limit applies to a bank** ([`bankLimit`](src/core/core.js#L261)):
 
 1. the bank's own `cap`, if it is a number from 0 up, whether it is higher or lower than the fallback;
 2. otherwise `bankCap.cap`, if `bankCap.on` is set and it is a number from 0 up;
@@ -787,11 +787,11 @@ A 0 is a limit: no new deposit at that bank. What a limit counts is listed under
 **Older files.** Every field added after 1.0 has a default, so older files load:
 
 - `trancheCap` and `unlimited` came with 1.5 and are off unless set.
-- `banks`, `bankId`, `tgBankId` and `label` came with 1.6. A file without them names its banks by text. [`syncBanks`](src/core/core.js#L1) makes one bank record per distinct text, the empty text included, and never treats two spellings as one bank. The model gets the same bank names as before, so the plan is the same.
+- `banks`, `bankId`, `tgBankId` and `label` came with 1.6. A file without them names its banks by text. [`syncBanks`](src/core/core.js#L76) makes one bank record per distinct text, the empty text included, and never treats two spellings as one bank. The model gets the same bank names as before, so the plan is the same.
 - In a file without `banks`, the global limit is read the way 1.5's optimiser read it: a `cap` of 0, `null` or an empty text means no limit (1.5 stored 0 when the field was emptied), and a missing `cap` means 100,000.
 - Records without an `id` get one.
 
-The complete-plan import also reads **version 1** of the `deposit-savings-planner` format of the original specification, with or without a `version` field, and converts it with [`fromWizardJson`](src/core/presets.js#L1). A file of that format with any other version is refused by name: its fields are different ones, and 1.5 read such a file as an empty plan.
+The complete-plan import also reads **version 1** of the `deposit-savings-planner` format of the original specification, with or without a `version` field, and converts it with [`fromWizardJson`](src/core/presets.js#L39). A file of that format with any other version is refused by name: its fields are different ones, and 1.5 read such a file as an empty plan.
 
 This is version 1 of the format. A release after which saved inputs or exported JSON no longer load raises the app's MAJOR version (see [the changelog rule](#the-handbook-and-the-changelog)).
 
@@ -804,9 +804,9 @@ This is version 1 of the format. A release after which saved inputs or exported 
   "parkedProducts": [] }
 ```
 
-Banks and products only: no balance, no holding, no planning setting, and not the fallback limit, which stays in the plan. `parkedProducts` are the products the wizard has parked (`stash.offers`). *Export bank* writes one bank with its products, *Export all banks* all of them ([`bankCatalogue`](src/core/core.js#L1)).
+Banks and products only: no balance, no holding, no planning setting, and not the fallback limit, which stays in the plan. `parkedProducts` are the products the wizard has parked (`stash.offers`). *Export bank* writes one bank with its products, *Export all banks* all of them ([`bankCatalogue`](src/core/core.js#L118)).
 
-The import ([`importBankCatalogue`](src/core/core.js#L1)) first checks the file:
+The import ([`importBankCatalogue`](src/core/core.js#L197)) first checks the file:
 
 - bank ids and bank names are unique, and `cap` is a number from 0 up or absent;
 - product ids are unique across both lists, and every `bankId` is a bank of the file;
@@ -820,7 +820,7 @@ Then one of two things happens:
 
 Both refuse a file that would leave a holding, a parked holding, the overnight account or a pinned tranche without its bank or product, or that would move a product to which a holding or a pin refers.
 
-**The rates file of 1.5 and earlier** has exactly the keys `tgRate`, `tgBank` and `products` (`[{id, term, rate, bank, min, max, conv, on}]`). It goes through the same two imports ([`legacyRatesCatalogue`](src/core/core.js#L1)). Its rows are read as 1.5 read them: a row without an id gets one, `max: 0` becomes 100,000, and a term below 1 is left out. The plan's own banks are carried over, and a changed bank name on a known product renames that bank if nothing else depends on it. Three things differ from 1.5 on purpose:
+**The rates file of 1.5 and earlier** has exactly the keys `tgRate`, `tgBank` and `products` (`[{id, term, rate, bank, min, max, conv, on}]`). It goes through the same two imports ([`legacyRatesCatalogue`](src/core/core.js#L149)). Its rows are read as 1.5 read them: a row without an id gets one, `max: 0` becomes 100,000, and a term below 1 is left out. The plan's own banks are carried over, and a changed bank name on a known product renames that bank if nothing else depends on it. Three things differ from 1.5 on purpose:
 
 - the file's overnight rate and overnight bank are not imported;
 - *update / add* keeps the products that are missing from the file;
@@ -837,15 +837,15 @@ Both refuse a file that would leave a holding, a parked holding, the overnight a
   "parkedDeposits": [] }
 ```
 
-What you hold: the two balances, the overnight account with its rate, bank and access settings, the existing deposits, and what the wizard has parked of these (`parkedWeekly: {tg, tgRate}` and `parkedDeposits`). `banks` lists only the banks these records refer to, by id and name ([`holdingsJSON`](src/core/core.js#L1)).
+What you hold: the two balances, the overnight account with its rate, bank and access settings, the existing deposits, and what the wizard has parked of these (`parkedWeekly: {tg, tgRate}` and `parkedDeposits`). `banks` lists only the banks these records refer to, by id and name ([`holdingsJSON`](src/core/core.js#L233)).
 
-The import ([`importHoldings`](src/core/core.js#L1)) replaces all of that after a confirmation and leaves banks, products and planning settings alone. Every bank in the file must exist in the plan under the same id and the same name, so the bank file is imported first. The import checks that `giro`, `tg` and every `amount` are not negative, that the rates are finite numbers, that `maturity` is a real date or empty, that `label` is text and `type` is `festgeld` or `spar`, and that a `productId`, if there is one, names a product of the same bank.
+The import ([`importHoldings`](src/core/core.js#L242)) replaces all of that after a confirmation and leaves banks, products and planning settings alone. Every bank in the file must exist in the plan under the same id and the same name, so the bank file is imported first. The import checks that `giro`, `tg` and every `amount` are not negative, that the rates are finite numbers, that `maturity` is a real date or empty, that `label` is text and `type` is `festgeld` or `spar`, and that a `productId`, if there is one, names a product of the same bank.
 
 ### What every import has in common
 
-An import works on a copy and applies it only if the whole file fits, so a refused import changes neither the plan nor the saved inputs. [`applyState`](src/app/main.js#L1) also puts the old plan back if the new one cannot be drawn. `LP.core` refuses with an `Error` that carries a `code` and the names concerned, and [`explain`](src/app/main.js#L1) turns it into a sentence in German or English. Text that is not JSON, a file that belongs to another import (the message names that import) and a file of another format each get their own message.
+An import works on a copy and applies it only if the whole file fits, so a refused import changes neither the plan nor the saved inputs. A complete plan that would replace a plan with data asks first ([`importPlan`](src/app/main.js#L84)), and [`applyState`](src/app/main.js#L55) puts the old plan back if the new one cannot be drawn. `LP.core` refuses with an `Error` that carries a `code` and the names concerned, and [`explain`](src/app/main.js#L47) turns it into a sentence in German or English. Text that is not JSON, a file that belongs to another import (the message names that import) and a file of another format each get their own message.
 
-Saved inputs that cannot be read at the start (not JSON, not `v: 1`, or bank records that contradict each other) are copied unchanged to `liquiditaetsplaner:<document>:unreadable:<time>` in `localStorage` before the app starts blank ([`loadState`](src/app/ui/state.js#L1), [`A.setAside`](src/app/ui/state.js#L1)). The blank slate then says so and offers to save the copy as a file or to discard it.
+Saved inputs that cannot be read at the start (not JSON, not `v: 1`, or bank records that contradict each other) are copied unchanged to `liquiditaetsplaner:<document>:unreadable:<time>` in `localStorage` before the app starts blank ([`loadState`](src/app/ui/state.js#L46), [`A.setAside`](src/app/ui/state.js#L66)). The blank slate then says so and offers to save the copy as a file or to discard it.
 
 ## Dependencies and deployment
 
