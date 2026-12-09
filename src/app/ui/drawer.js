@@ -44,6 +44,8 @@
   };
   // a product in a list: its deposit name ("bank · product name", see LP.views.depName), its term and its rate
   A.productName = function (p) { return LP.views.depName(p.bank, p.label) + ' · ' + p.term + ' ' + t('months_short') + ' · ' + A.pct(+p.rate); };
+  // without a named bank a holding cannot be assigned to one: say where banks are added (holdings in the panel and the wizard)
+  A.noBankHint = function () { return A.state.banks.some(function (b) { return b.name; }) ? null : el('p', { class: 'small muted', text: t('bim_noBankYet', { ch: t('bim_banksProducts') }) }); };
   A.bankEditor = function (host, apply) {
     var s = A.state, root = el('div', { class: 'bim-editor', id: host + '-bank-editor' });
     var folds = A.bankFolds || (A.bankFolds = {}), opened = folds[host] || (folds[host] = Object.create(null)), titles = [];
@@ -184,7 +186,7 @@
         el('div', { class: 'f2' }, field({ id: xid + 'mat', label: t('f_maturity'), type: 'date', value: x.maturity, set: function (v) { if (C.parseISO(v)) touch(function () { x.maturity = v; }); } }),
           field({ id: xid + 'bank', label: t('f_bank'), type: 'select', value: x.bankId || '', options: A.bankOptions(), names: 'bank', set: function (v) { touch(function () { x.bankId = v; }, true); } })));
     });
-    body.appendChild(group('exist', t('grp_exist'), isOpen('exist', false), [el('div', { class: 'rows' }, exRows),
+    body.appendChild(group('exist', t('grp_exist'), isOpen('exist', false), [A.noBankHint(), el('div', { class: 'rows' }, exRows),
       el('button', { class: 'btn sm', type: 'button', text: t('add'), onclick: function () { touch(function (st) { st.existing.push({ id: 'e' + Date.now().toString(36), label: t('newExist'), type: 'festgeld', bank: st.banks.length ? st.banks[0].name : '', bankId: st.banks.length ? st.banks[0].id : undefined, amount: 10000, rate: 2, maturity: C.iso(C.parseISO(st.startDate).y + 1, C.parseISO(st.startDate).m, 15) }); }, true); } })]));
     // recurring streams
     var stRows = s.streams.map(function (r, i) {

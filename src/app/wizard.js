@@ -125,6 +125,7 @@
     function (s, b) { // 4 ongoing deposits
       var on = secOn('deposits');
       b.appendChild(q('08', t('q08'), yesNo(on, function (v) { setSec('deposits', v); }, 'wq08')));
+      if (on && A.noBankHint()) b.appendChild(A.noBankHint());
       if (on) b.appendChild(rows('deposits', function (r, i) {
         return [q('', t('q08n'), txtIn(r.label, function (v) { change(function () { r.label = v; }, true); }, { id: 'wq08n' + i, ph: '' })),
           q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i, names: 'bank' })),
