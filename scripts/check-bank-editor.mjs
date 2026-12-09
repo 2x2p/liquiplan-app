@@ -66,6 +66,8 @@ export async function bankEditorSmoke() {
       if (host === 'wizard') {
         inp = $('wBankCap'); type(inp, '−5000');
         check('wizard: a negative global limit is refused and flagged', A.state.bankCap.cap === 50000 && inp.getAttribute('aria-invalid') === 'true');
+        type(inp, '45.000'); await tick();
+        check('wizard: the global limit keeps its field and focus, and the bank titles follow', A.state.bankCap.cap === 45000 && inp.isConnected && document.activeElement === inp && k('wizard', 'S:b:tb-n').textContent.includes('45.000'));
         A.wizard.hide();
       }
     }
@@ -73,6 +75,10 @@ export async function bankEditorSmoke() {
     panel();
     let cap = $('in-cap'); cap.value = '-5000'; cap.dispatchEvent(new Event('change'));
     check('panel: a negative global limit is refused and flagged', A.state.bankCap.cap === 50000 && cap.getAttribute('aria-invalid') === 'true');
+    type(cap, '40.000'); await tick();
+    check('panel: the global limit keeps its field and focus, and the bank titles follow', A.state.bankCap.cap === 40000 && cap.isConnected && document.activeElement === cap && k('drawer', 'S:b:tb-n').textContent.includes('40.000'));
+    const on = $('in-capon'); on.focus(); on.click(); await tick();
+    check('panel: the limit switch keeps its focus, and the bank titles follow', !A.state.bankCap.on && on.isConnected && document.activeElement === on && k('drawer', 'S:b:tb-n').textContent.includes(LP.app.t('bim_uncapped')));
     // the pin selector names a product by bank and product name
     const opts = [...$('n0-prod').options].map((o) => o.textContent);
     check('pin selector shows "bank · product name"', opts.some((t) => t.startsWith('Nordbank Test · Flex · ')) && opts.some((t) => t.startsWith('Nordbank Test · Plus · ')) && opts.some((t) => t.startsWith('Südbank Test · 24 ')));
