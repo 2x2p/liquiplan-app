@@ -15,6 +15,20 @@
       "placements": 4,
       "digest": "2367393d"
     },
+    "demo": {
+      "rateScenario": "events",
+      "Tstar": 51,
+      "T": 51,
+      "placements": 25,
+      "digest": "e741ed61"
+    },
+    "demo+max6": {
+      "rateScenario": "events",
+      "Tstar": 50,
+      "T": 50,
+      "placements": 6,
+      "digest": "9cd0c8c7"
+    },
     "ruhestand": {
       "rateScenario": "current",
       "Tstar": 187,
