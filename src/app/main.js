@@ -72,11 +72,14 @@
   }
   function planError(e) { return e && typeof e.code === 'string' ? e : refusal('imp_badPlan'); } // a plan that cannot be read or shown: one clear message
   A.applyState = function (obj) { applyState(obj); }; // from code: no question
-  // Anything entered or loaded counts; the blank start (nothing entered) is replaced without a question.
+  // The blank start is replaced without a question. Anything entered or loaded counts as data, a changed setting and a parked record included;
+  // the language, the start date (today's on a blank start) and the wizard's own switches do not.
   function isBlank(s) {
-    var stash = s.stash || {};
-    return !A.hasData(s) && ['products', 'existing', 'streams', 'oneoffs', 'pins', 'rateEvents', 'banks'].every(function (k) { return !(s[k] || []).length; }) &&
-      Object.keys(stash).every(function (k) { return !Array.isArray(stash[k]) || !stash[k].length; }) && !Object.keys(s.overrides || {}).length;
+    var skip = { lang: 1, wizDone: 1, presetId: 1, startDate: 1, sec: 1, stash: 1 }, stash = s.stash || {};
+    function sorted(v) { return Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.keys(v).sort().reduce(function (o, k) { o[k] = sorted(v[k]); return o; }, {}) : v; }
+    function inputs(x) { var o = {}; Object.keys(x).forEach(function (k) { if (!skip[k]) o[k] = x[k]; }); return JSON.stringify(sorted(o)); }
+    function empty(v) { return !v || (Array.isArray(v) ? !v.length : typeof v === 'object' ? Object.keys(v).every(function (k) { return !v[k]; }) : false); }
+    return inputs(s) === inputs(A.blankState(s.lang)) && Object.keys(stash).every(function (k) { return empty(stash[k]); });
   }
   function importPlan(obj) { return applyState(obj, function () { return isBlank(A.state) || window.confirm(t('imp_planConfirm')); }); }
   function renders(next) { // shows `next` and then the current state again, so that a state that cannot be shown is refused before any question

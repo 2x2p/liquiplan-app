@@ -86,6 +86,13 @@ export async function bankImportSmoke() {
     A.applyState(A.blankState(A.lang));
     r = await via('btnImJson', clone(plan), false);
     check('complete plan over the blank start: imported without a question', !r.same && !r.open && r.asked.length === 0 && A.state.giro === 20000);
+    A.applyState({ ...A.blankState(A.lang), buffer: 1500 });
+    r = await via('btnImJson', clone(plan), false);
+    check('complete plan over a plan with nothing but a changed setting: asks, No keeps the setting', r.same && r.open && r.asked.length === 1 && A.state.buffer === 1500);
+    A.applyState({ ...A.blankState(A.lang), stash: { weekly: { tg: 4000, tgRate: 2 } } });
+    r = await via('btnImJson', clone(plan), false);
+    check('complete plan over a plan with nothing but a parked overnight balance: asks', r.same && r.open && r.asked.length === 1);
+    A.applyState(clone(plan));
 
     // the predecessor's format: version 1 is read (even without offers or cash), a later version is refused by name
     r = await via('btnImJson', { format: 'deposit-savings-planner', version: 2, input: { start: '2026-12-01', products: [{ name: 'X', term: 12, rate: 3 }] } });
