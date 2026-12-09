@@ -1,8 +1,9 @@
 /* ---------- setup wizard: chapter menu beside the form (phone: a list you tap into) ---------- */
 .wizard { max-width: 1080px; margin: 0 auto; padding: 24px 20px 40px; display: grid; gap: 18px; }
 .wiz .shell { display: none; }
-/* in the wizard the toolbar keeps only what the wizard needs: the way back, language, appearance */
-.wiz .top .ctl > :not(#btnWizard):not(.seg):not(.theme-switch):not(#menuExport), .wiz #btnInputs { display: none !important; }
+/* in the wizard the toolbar keeps only what the wizard needs: the way back, the handbook, language, appearance, Export / Import
+   (#btnHandbook is excluded here, not only shown in handbook.css: two ids in this selector outrank that rule) */
+.wiz .top .ctl > :not(#btnWizard):not(#btnHandbook):not(.seg):not(.theme-switch):not(#menuExport), .wiz #btnInputs { display: none !important; }
 .wiz-head h2 { font-size: 24px; letter-spacing: -0.02em; }
 .wiz-lead { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
 .wiz-grid { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; align-items: start; }
