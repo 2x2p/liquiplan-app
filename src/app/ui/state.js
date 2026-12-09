@@ -38,9 +38,22 @@
     return normalize({ lang: lang || 'de', presetId: 'custom', startDate: C.iso(d.getFullYear(), d.getMonth() + 1, d.getDate()), weekly: { on: false, nextDate: '' }, sec: { events: false, deposits: false, flows: false, offers: false }, products: [] });
   };
   function loadState() {
-    try { var raw = window.localStorage.getItem(STORE); if (raw) { var o = JSON.parse(raw); if (o && o.v === 1) return normalize(o); } } catch (e) { /* storage unavailable */ }
-    if (embedded.state) return normalize(embedded.state);
+    var raw = null;
+    try { raw = window.localStorage.getItem(STORE); } catch (e) { /* storage unavailable */ }
+    if (raw) {
+      try { var o = JSON.parse(raw); if (o && o.v === 1) return normalize(o); } catch (e) { /* not readable by this version */ }
+      keepUnreadable(raw);
+    }
+    if (embedded.state) { try { return normalize(embedded.state); } catch (e) { /* the downloaded file keeps its state; start blank */ } }
     return A.blankState();
+  }
+  // An autosave this version cannot read is kept under its own key, so the next save does not destroy it.
+  function keepUnreadable(raw) {
+    try {
+      var ls = window.localStorage, prefix = STORE + ':unreadable:', i, k;
+      for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && k.indexOf(prefix) === 0 && ls.getItem(k) === raw) { A.unreadableSave = k; return; } }
+      A.unreadableSave = prefix + new Date().toISOString(); ls.setItem(A.unreadableSave, raw);
+    } catch (e) { /* storage unavailable or full */ }
   }
   A.state = loadState();
   var saveTimer = null;
