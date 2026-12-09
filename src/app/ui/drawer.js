@@ -90,13 +90,15 @@
     function nextId(prefix, records) { var id; do { id = prefix + Date.now().toString(36) + '-' + (++uid); } while (records.some(function (q) { return q.id === id; })); return id; }
     function allProducts(st) { return st.products.concat((st.stash || {}).offers || []); }
     function productCount(b) { return allProducts(s).filter(function (p) { return p.bankId === b.id; }).length; }
+    function listed(b) { return s.products.filter(function (p) { return p.bankId === b.id; }); } // what a bank's fold lists: parked offers are not among them
     function holdings() { return s.existing.concat((s.stash || {}).deposits || []); }
     function usedBank(b) { return holdings().some(function(x){return x.bankId===b.id;}) || s.tgBankId===b.id || allProducts(s).some(function(p){return p.bankId===b.id && hasPin(p);}); }
     function hasPin(p) { return s.pins.some(function (x) { return x.productId === p.id; }) || holdings().some(function(x){return x.productId===p.id;}); }
     function copyName(name, list, key) { var base = name.replace(/ \(copy(?: \d+)?\)$/i,'').replace(/ \(Kopie(?: \d+)?\)$/i,''); var n=1, v; do { v=base+' ('+t('bim_copySuffix')+(n===1?'':' '+n)+')'; n++; } while(list.some(function(x){return x[key]===v;})); return v; }
     function bankTitle(b) {
       var inherited = C.bankLimit({ bankCap: s.bankCap }, b.name), cap = b.cap != null ? A.eur(b.cap) : inherited === null ? t('bim_uncapped') : t('bim_inherit') + ': ' + A.eur(inherited);
-      return (b.name || t('bim_unassigned')) + ' · ' + productCount(b) + ' · ' + cap;
+      var n = listed(b).length;
+      return (b.name || t('bim_unassigned')) + ' · ' + t(n === 1 ? 'bim_nProduct' : 'bim_nProducts', { n: n }) + ' · ' + cap;
     }
     function productTitle(p) { return (p.label ? p.label + ' · ' : '') + (p.term || '?') + ' ' + t('months_short') + ' · ' + A.pct(+p.rate || 0) + (p.on === false ? ' · ' + t('bim_inactive') : ''); }
     root.appendChild(el('p', { class: 'small muted', text: t('bim_hint') }));
@@ -117,7 +119,7 @@
           key(btn(t('bim_duplicateBank'), function(){ edit(function(st){var c=JSON.parse(JSON.stringify(b)); c.id=nextId('bank-',st.banks); c.name=copyName(b.name,st.banks,'name'); st.banks.push(c); [st.products,(st.stash||{}).offers||[]].forEach(function(list){list.filter(function(p){return p.bankId===b.id;}).forEach(function(p){var q=JSON.parse(JSON.stringify(p));q.id=nextId('p',allProducts(st));q.bankId=c.id;q.bank=c.name;list.push(q);});}); opened['b:'+c.id]=true;}); }), bk + ':duplicate'),
           key(btn(t('bim_removeBank'), function () { if (!usedBank(b) && window.confirm(t('bim_confirmRemoveBank',{name:b.name,n:productCount(b)}))) edit(function (st) { st.products=st.products.filter(function(p){return p.bankId!==b.id;}); if(st.stash.offers) st.stash.offers=st.stash.offers.filter(function(p){return p.bankId!==b.id;}); st.sec.offers=st.products.length>0; st.banks.splice(st.banks.indexOf(b), 1); }); }, usedBank(b)), bk + ':remove')),
         usedBank(b) ? el('p',{class:'small muted',text:t('bim_bankReferenced')}) : null];
-      s.products.filter(function (p) { return p.bankId === b.id; }).sort(function (a, b) { return (+a.term || 0) - (+b.term || 0); }).forEach(function (p) {
+      listed(b).sort(function (a, b) { return (+a.term || 0) - (+b.term || 0); }).forEach(function (p) {
         var pk = 'p:' + p.id, pinned = hasPin(p);
         // move to another bank: the fold opens under the new bank; a pin or a holding keeps the product where it is
         var move = field({ label: t('f_bank'), type: 'select', value: p.bankId, options: A.bankOptions(), names: 'bank', set: function (v) {
