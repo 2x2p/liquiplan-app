@@ -135,7 +135,8 @@
           key(num(t('q10d'), p, 'procDays', { min: 0, dflt: 0 }, Math.round), pk + ':procDays'),
           el('p', { class: 'small muted', text: t('w_procTip') }),
           el('div', { class: 'bim-actions' }, key(btn(t('bim_duplicateProduct'), function () { edit(function (st) { var c = JSON.parse(JSON.stringify(p)); c.id = nextId('p', allProducts(st)); if(c.label) c.label=copyName(c.label,allProducts(st).filter(function(q){return q.bankId===b.id;}),'label'); st.products.push(c); opened['p:' + c.id] = true; }); }), pk + ':duplicate'),
-            key(btn(t('bim_removeProduct'), function () { if (!hasPin(p)) edit(function (st) { st.products.splice(st.products.indexOf(p), 1); st.sec.offers=st.products.length>0; }); }, hasPin(p)), pk + ':remove'))
+            key(btn(t('bim_removeProduct'), function () { if (!hasPin(p)) edit(function (st) { st.products.splice(st.products.indexOf(p), 1); st.sec.offers=st.products.length>0; }); }, pinned), pk + ':remove')),
+          pinned ? el('p', { class: 'small muted', text: t('bim_productReferenced') }) : null
         ]));
       });
       root.appendChild(fold(bk, function () { return bankTitle(b); }, children));
