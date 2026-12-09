@@ -166,7 +166,7 @@
       el('div', { class: 'f2' }, field({ id: 'in-church', label: t('f_church'), type: 'select', value: s.tax.church, options: [[0, t('ch0')], [8, t('ch8')], [9, t('ch9')]], set: function (v) { touch(function (st) { st.tax.church = +v; }); } }),
         field({ id: 'in-allow', label: A.term('spb', t('f_allow')), type: 'select', value: s.tax.allowance, options: [[1000, '1.000'], [2000, '2.000'], [0, '0']], set: function (v) { touch(function (st) { st.tax.allowance = +v; }); } })),
       check(A.term('esi', t('f_capOn')), s.bankCap.on, function (v) { touch(function (st) { st.bankCap.on = v; }, true); }, 'in-capon'),
-      field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, set: function (v) { touch(function (st) { st.bankCap.cap = v; }, true); } })
+      (function (f) { f.lastChild.placeholder = t('bim_uncapped'); return f; })(field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, set: function (v) { touch(function (st) { st.bankCap.cap = v; }, true); } })) // an empty field is no limit: say so
     ]));
     body.appendChild(group('solver', t('grp_solver'), isOpen('solver', false), [
       check(A.term('maxdep', t('f_maxOn')), s.trancheCap.on, function (v) { touch(function (st) { st.trancheCap.on = v; }); }, 'in-maxon'),
