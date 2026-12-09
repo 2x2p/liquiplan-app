@@ -56,7 +56,7 @@
     return A.numField({ id: o.id || ('w' + (++uid)), value: val, min: o.min, max: o.max, eur: o.eur, ph: o.ph, empty: 0, blank: val == null || val === '' || (!o.keepZero && +val === 0) }, set);
   }
   function txtIn(val, set, o) { o = o || {}; var inp = el('input', { type: o.type || 'text', id: o.id || ('w' + (++uid)), placeholder: o.ph, value: val || '' }); inp.addEventListener('change', function () { set(inp.value); }); return inp; }
-  function selIn(val, opts, set, o) { o = o || {}; var s = el('select', { id: o.id || ('w' + (++uid)) }); opts.forEach(function (op) { s.appendChild(el('option', { value: op[0], text: op[1] })); }); s.value = String(val); s.addEventListener('change', function () { set(s.value); }); return s; }
+  function selIn(val, opts, set, o) { o = o || {}; var s = el('select', { id: o.id || ('w' + (++uid)), 'data-names': o.names }); opts.forEach(function (op) { s.appendChild(el('option', { value: op[0], text: op[1] })); }); s.value = String(val); s.addEventListener('change', function () { set(s.value); }); return s; }
   function yesNo(val, set, id) {
     var y = el('button', { type: 'button', id: id + '-yes', 'aria-pressed': val ? 'true' : 'false', text: t('yes'), onclick: function () { if (!val) set(true); } });
     var n = el('button', { type: 'button', id: id + '-no', 'aria-pressed': val ? 'false' : 'true', text: t('no'), onclick: function () { if (val) set(false); } });
@@ -115,15 +115,15 @@
       if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true, ph: t('bim_uncapped')}, function (v) { change(function (st) { st.bankCap.cap = v; }, true); })));
       // Preserve parked offers from the legacy wizard; restoration is explicit.
       if ((s.stash.offers || []).length) b.appendChild(el('button', {class: 'btn sm', type: 'button', text: t('bim_restoreOffers'), onclick: function () { change(function (st) { var ids = Object.create(null); st.products.forEach(function (p) { ids[p.id] = true; }); st.stash.offers.forEach(function (p) { if (!ids[p.id]) st.products.push(p); }); delete st.stash.offers; st.sec.offers = true; }, true); }}));
-      b.appendChild(A.bankEditor('wizard', change, W.render));
-      if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank'})));
+      b.appendChild(A.bankEditor('wizard', change));
+      if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank', names: 'bank'})));
     },
     function (s, b) { // 4 ongoing deposits
       var on = secOn('deposits');
       b.appendChild(q('08', t('q08'), yesNo(on, function (v) { setSec('deposits', v); }, 'wq08')));
       if (on) b.appendChild(rows('deposits', function (r, i) {
         return [q('', t('q08n'), txtIn(r.label, function (v) { change(function () { r.label = v; }, true); }, { id: 'wq08n' + i, ph: '' })),
-          q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i })),
+          q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i, names: 'bank' })),
           q('08a', t('q08a'), txtIn(r.maturity, function (v) { change(function () { r.maturity = v; }); }, { type: 'date', id: 'wq08a' + i })),
           q('08b', t('q08b'), numIn(r.amount, function (v) { change(function () { r.amount = v; }); }, { id: 'wq08b' + i, min: 0, eur: true, ph: '10.000' })),
           q('08c', t('q08c'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq08c' + i, min: 0, step: 1, ph: '3' }), t('w_procTip'))];
