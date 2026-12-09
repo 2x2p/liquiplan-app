@@ -11,6 +11,7 @@
 .modal-in textarea { min-height: 220px; }
 .modal-in .ctl { margin-top: 4px; }
 #modalFile { width: 100%; min-width: 0; font-size: 13px; color: var(--ink-2); } /* never wider than the dialog */
+#modalBankSelect { width: 100%; min-width: 0; } /* a long bank name must not widen the dialog past the screen */
 #modalFile::file-selector-button { font: inherit; font-weight: 500; color: var(--ink); background: var(--fill); border: 0; border-radius: 7px; min-height: 28px; padding: 0 10px; margin-right: 10px; cursor: pointer; }
 #modalFile::file-selector-button:hover { background: var(--fill-2); }
 .empty { padding: 28px 12px; text-align: center; color: var(--muted); }
