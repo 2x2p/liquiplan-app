@@ -9,6 +9,7 @@ export async function bankEditorSmoke() {
   const ed = (host) => $(host + '-bank-editor');
   const k = (host, key) => [...ed(host).querySelectorAll('[data-bim-k]')].find((n) => n.getAttribute('data-bim-k') === key);
   const type = (inp, v) => { inp.focus(); inp.value = v; inp.dispatchEvent(new Event('change', { bubbles: true })); };
+  const tick = () => new Promise((r) => setTimeout(r, 30)); // fold titles follow a value edit a moment later
   const pick = (sel, v) => { sel.focus(); sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
   const plan = () => ({
     v: 1, wizDone: true, startDate: '2030-01-01', horizon: 36, giro: 200000, tg: 0, tgRate: 0, need: 2000, lead: 0, denom: 100, buffer: 0,
@@ -33,12 +34,12 @@ export async function bankEditorSmoke() {
       const open = { 'b:tb-n': true, 'p:tp-1': true, 'b:tb-s': true };
       panel(open); if (host === 'wizard') { A.bankFolds.wizard = Object.assign(Object.create(null), open); A.wizard.show(3); }
       // a value edit stores the value, keeps the element and the focus, and updates the fold title
-      let inp = k(host, 'p:tp-1:rate'); type(inp, '3,6');
+      let inp = k(host, 'p:tp-1:rate'); type(inp, '3,6'); await tick();
       check(host + ': a rate edit is stored', A.state.products.find((p) => p.id === 'tp-1').rate === 3.6);
       check(host + ': a rate edit keeps the field and its focus', inp.isConnected && document.activeElement === inp);
       check(host + ': the product title shows the new rate', k(host, 'S:p:tp-1').textContent.includes('3,60 %'));
       inp = k(host, 'b:tb-n:name'); const add = k(host, 'b:tb-n:addProduct'), n0 = A.state.products.length;
-      type(inp, 'Nordbank Neu');
+      type(inp, 'Nordbank Neu'); await tick();
       check(host + ': a bank rename keeps the field and its focus', inp.isConnected && document.activeElement === inp && A.state.banks.find((b) => b.id === 'tb-n').name === 'Nordbank Neu');
       check(host + ': the bank title shows the new name and counts the products', k(host, 'S:b:tb-n').textContent.startsWith('Nordbank Neu · 2 products'));
       check(host + ': "Add product" is still in place after the edit, so the next click lands', add.isConnected);

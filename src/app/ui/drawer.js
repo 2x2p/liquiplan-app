@@ -39,8 +39,9 @@
   A.refreshNames = function () {
     var s = A.state, banks = Object.create(null);
     s.banks.forEach(function (b) { banks[b.id] = b; });
-    document.querySelectorAll('select[data-names="bank"] option').forEach(function (o) { var b = banks[o.value]; if (b) o.textContent = b.name || t('bim_unassigned'); });
-    document.querySelectorAll('select[data-names="product"] option').forEach(function (o) { var p = s.products.filter(function (q) { return q.id === o.value; })[0]; if (p) o.textContent = A.productName(p); });
+    document.querySelectorAll('select[data-names="bank"] option').forEach(function (o) { var b = banks[o.value]; if (b) set(o, b.name || t('bim_unassigned')); });
+    document.querySelectorAll('select[data-names="product"] option').forEach(function (o) { var p = s.products.filter(function (q) { return q.id === o.value; })[0]; if (p) set(o, A.productName(p)); });
+    function set(o, text) { if (o.textContent !== text) o.textContent = text; }
   };
   // a product in a list: its deposit name ("bank · product name", see LP.views.depName), its term and its rate
   A.productName = function (p) { return LP.views.depName(p.bank, p.label) + ' · ' + p.term + ' ' + t('months_short') + ' · ' + A.pct(+p.rate); };
@@ -72,7 +73,12 @@
       for (i = 0; i < keys.length; i++) for (j = 0; j < nodes.length; j++)
         if (nodes[j].getAttribute('data-bim-k') === keys[i] && !nodes[j].disabled && nodes[j].getClientRects().length) { nodes[j].focus({ preventScroll: true }); return; }
     }
-    function update(o, k, v) { apply(function () { o[k] = v; }, false); titles.forEach(function (x) { x.span.textContent = x.text(); }); A.refreshNames(); }
+    // A title changes only where its text does, a moment later, and in its own text node: WebKit drops a click or a tap on
+    // an element whose text is replaced while the click is handled (the value is stored on the blur that the click causes).
+    function update(o, k, v) {
+      apply(function () { o[k] = v; }, false); A.refreshNames();
+      setTimeout(function () { titles.forEach(function (x) { var s = x.text(), n = x.span.firstChild; if (x.span.textContent === s) return; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = s; else x.span.textContent = s; }); }, 0);
+    }
     function key(node, k) { (node.tagName === 'BUTTON' ? node : node.querySelector('input, select')).setAttribute('data-bim-k', k); return node; } // a stable name for the focus
     function fold(k, text, children) {
       var span = el('span', { text: text() });
