@@ -54,7 +54,8 @@
   }
   function applyState(obj, ask) { // accepts our own state or the wizard JSON of specification G; nothing is changed unless the whole input is valid
     var kind = fileKind(obj);
-    if (kind === 'catalogue' || kind === 'holdings' || kind === 'rates') throw refusal('bim_wrongFile');
+    if (kind === 'catalogue' || kind === 'rates') throw refusal('imp_isCatalogue', { a: t('bim_importMerge'), b: t('bim_importReplace') });
+    if (kind === 'holdings') throw refusal('imp_isHoldings', { a: t('bim_holdImport') });
     if (LP.wizardJson.is(obj)) {
       // version 1 (or none) of the predecessor's format is read as 1.5 read it; later versions are a different format
       if (obj.version != null && String(obj.version) !== '1') throw refusal('bim_wrongSpec', { v: String(obj.version).slice(0, 20) });
@@ -119,6 +120,14 @@
     }
     select.onchange = update; update();
   }
+  // How many banks and products of `old` come out of an import with other values (a product's parked or active place is not a value).
+  function overwritten(old, next) {
+    function bank(b) { return JSON.stringify([b.name, b.cap == null ? null : +b.cap]); }
+    function product(p) { return JSON.stringify([p.bankId, p.label || '', +p.term || 0, +p.rate || 0, +p.min || 0, +p.max || 0, p.conv || 'simple', p.on !== false, +p.procDays || 0]); }
+    function all(s) { return s.products.concat((s.stash && s.stash.offers) || []); }
+    function count(a, b, sig) { return a.filter(function (x) { var y = b.filter(function (q) { return q.id === x.id; })[0]; return y && sig(x) !== sig(y); }).length; }
+    return { b: count(old.banks, next.banks, bank), p: count(all(old), all(next), product) };
+  }
   function importBanks(mode) {
     openModal(t(mode === 'merge' ? 'bim_importMerge' : 'bim_importReplace'),
       t(mode === 'merge' ? 'bim_mergeHint' : 'bim_replaceHint'), '', 'liquiplan-banks.json', function (obj) {
@@ -134,9 +143,12 @@
         });
         if (legacy) { // one question that says what a 1.5 rates file changes and what it leaves alone
           if (!window.confirm(t(mode === 'merge' ? 'imp_ratesMerge' : 'imp_ratesReplace') + (renamed.length ? '\n\n' + t('imp_ratesRename') + '\n' + renamed.join('\n') : ''))) return false;
+        } else if (mode === 'merge') { // one question, and only when the file changes a record that is already there
+          var ch = overwritten(A.state, next);
+          if ((ch.b || ch.p) && !window.confirm(t('bim_confirmMerge', ch) + (renamed.length ? '\n\n' + t('bim_confirmRename') + '\n' + renamed.join('\n') : ''))) return false;
         } else {
           if (renamed.length && !window.confirm(t('bim_confirmRename') + '\n' + renamed.join('\n'))) return false;
-          if (mode === 'replace' && !window.confirm(t('bim_confirmReplace'))) return false;
+          if (!window.confirm(t('bim_confirmReplace'))) return false;
         }
         applyPartial(next);
       });
@@ -144,10 +156,13 @@
 
   // ---------- a saved plan that could not be read (ui/state.js set it aside) ----------
   function asideKey() { return A.unreadableSave || A.setAside.list()[0] || null; }
-  function syncAside() { var k = asideKey(); $('asideNote').classList.toggle('hide', !k); return k; }
+  function syncAside() {
+    var k = asideKey(), p = $('asideNote').querySelector('p'), key = k === A.setAside.HELD ? 'unr_textHeld' : 'unr_text';
+    p.setAttribute('data-i18n', key); p.textContent = t(key); $('asideNote').classList.toggle('hide', !k); return k;
+  }
   function saveAside() {
     var k = asideKey(); if (!k) return;
-    var text = A.setAside.text(k) || '', json = true, when = String(k.split(':unreadable:')[1] || '').replace(/\D/g, '').slice(0, 12); // yyyymmddhhmm of setting it aside
+    var text = A.setAside.text(k) || '', json = true, when = String(k.split(':unreadable:')[1] || new Date().toISOString()).replace(/\D/g, '').slice(0, 12); // yyyymmddhhmm of setting it aside
     try { JSON.parse(text); } catch (e) { json = false; }
     A.saveFile(t('unr_file') + '_' + when + (json ? '.json' : '.txt'), text, json ? 'application/json' : 'text/plain');
   }

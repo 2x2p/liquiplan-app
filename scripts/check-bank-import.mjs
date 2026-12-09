@@ -59,6 +59,10 @@ export async function bankImportSmoke() {
     $('langDe').click();
     r = await via('btnHoldingsImport', holdings);
     check('holdings before their banks (de): says to import the banks first', r.same && /zuerst die Banken importieren/.test(r.msg) && noIds(r.msg));
+    r = await via('btnImJson', holdings);
+    check('a holdings file sent to the complete-plan import: refused without a question, the message names the holdings import', r.same && r.savedSame && r.asked.length === 0 && r.msg.includes(LP.i18n.de.bim_holdImport));
+    r = await via('btnImJson', orphan);
+    check('a bank file sent to the complete-plan import: the message names both bank imports', r.same && r.asked.length === 0 && r.msg.includes(LP.i18n.de.bim_importMerge) && r.msg.includes(LP.i18n.de.bim_importReplace));
     const pinGone = { format: 'liquiplan-bank-catalogue', version: 1, banks: plan.banks, products: [{ id: 'zz-p2', bankId: 'zz-a', term: 24, rate: 3, min: 0, max: 0, conv: 'simple', on: true }] };
     r = await via('btnBankReplace', pinGone);
     check('a pinned placement is named by month and product', r.same && /März 2026/.test(r.msg) && r.msg.includes('Alpha Bank · Festzins · 12 Monate') && noIds(r.msg));
@@ -92,6 +96,20 @@ export async function bankImportSmoke() {
     A.applyState({ ...A.blankState(A.lang), stash: { weekly: { tg: 4000, tgRate: 2 } } });
     r = await via('btnImJson', clone(plan), false);
     check('complete plan over a plan with nothing but a parked overnight balance: asks', r.same && r.open && r.asked.length === 1);
+    A.applyState(clone(plan));
+
+    // update / add asks only when it would overwrite a record that is already in the plan
+    const cat = LP.core.bankCatalogue(A.state);
+    r = await via('btnBankMerge', clone(cat), false);
+    check('update / add with nothing changed: no question', r.asked.length === 0 && !r.msg && !r.open);
+    const extra = { id: 'zz-new', bankId: 'zz-a', term: 3, rate: 1, min: 0, max: 0, conv: 'simple', on: true };
+    r = await via('btnBankMerge', { ...clone(cat), products: [extra] }, false);
+    check('update / add that only adds: no question, the product is there', r.asked.length === 0 && !r.msg && A.state.products.some((q) => q.id === 'zz-new'));
+    const other2 = clone(cat); other2.products.find((q) => q.id === 'zz-p1').rate = 4.4; other2.banks.find((q) => q.id === 'zz-s').cap = 5000;
+    r = await via('btnBankMerge', other2, false);
+    check('update / add that overwrites: asks once and counts the records, No changes nothing', r.same && r.savedSame && r.open && r.asked.length === 1 && /Banken: 1/.test(r.asked[0]) && /Produkte: 1/.test(r.asked[0]));
+    r = await via('btnBankMerge', other2, true);
+    check('update / add that overwrites: Yes applies it', !r.same && !r.open && r.asked.length === 1 && A.state.products.find((q) => q.id === 'zz-p1').rate === 4.4 && A.state.banks.find((q) => q.id === 'zz-s').cap === 5000);
     A.applyState(clone(plan));
 
     // the predecessor's format: version 1 is read (even without offers or cash), a later version is refused by name

@@ -53,27 +53,36 @@
     if (embedded.state) { try { return normalize(embedded.state); } catch (e) { /* the downloaded file keeps its state; start blank */ } }
     return A.blankState();
   }
-  // An autosave this version cannot read is kept under its own key, so the next save does not destroy it.
+  /* An autosave this version cannot read is kept under its own key, so the next save does not destroy it. When the
+     copy cannot be written (the storage is full), the text is held here instead and nothing is saved over the
+     original until the reader has saved it as a file or discarded it: see write(). */
+  var held = null, HELD = ':held';
   function keepUnreadable(raw) {
     try {
       var ls = window.localStorage, prefix = STORE + ':unreadable:', i, k;
       for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && k.indexOf(prefix) === 0 && ls.getItem(k) === raw) { A.unreadableSave = k; return; } }
-      A.unreadableSave = prefix + new Date().toISOString(); ls.setItem(A.unreadableSave, raw);
-    } catch (e) { /* storage unavailable or full */ }
+      k = prefix + new Date().toISOString(); ls.setItem(k, raw);
+      if (ls.getItem(k) !== raw) throw new Error('not stored');
+      A.unreadableSave = k;
+    } catch (e) { held = raw; A.unreadableSave = HELD; }
   }
   /* The copies set aside so far (this start's or an earlier one's), for the notice on the start screen: the newest
      first. `text` reads one, `drop` deletes it. Storage that cannot be read reports none. */
   A.setAside = {
+    HELD: HELD, // the key of a text that is held in memory because no copy could be written
     list: function () {
       var out = [], prefix = STORE + ':unreadable:';
       try { var ls = window.localStorage, i, k; for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && k.indexOf(prefix) === 0) out.push(k); } } catch (e) { /* storage unavailable */ }
-      return out.sort().reverse(); // the key ends in the ISO time it was set aside
+      return (held != null ? [HELD] : []).concat(out.sort().reverse()); // the key ends in the ISO time it was set aside
     },
-    text: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    drop: function (k) { try { window.localStorage.removeItem(k); } catch (e) { /* ignore */ } if (A.unreadableSave === k) A.unreadableSave = null; }
+    text: function (k) { if (k === HELD) return held; try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    drop: function (k) {
+      if (k === HELD) held = null; else { try { window.localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+      if (A.unreadableSave === k) A.unreadableSave = null;
+    }
   };
   A.state = loadState();
   var saveTimer = null;
-  function write() { try { window.localStorage.setItem(STORE, JSON.stringify(A.state)); } catch (e) { /* ignore */ } }
+  function write() { if (held != null) return; try { window.localStorage.setItem(STORE, JSON.stringify(A.state)); } catch (e) { /* ignore */ } }
   A.save = function (now) { clearTimeout(saveTimer); if (now === true) write(); else saveTimer = setTimeout(write, 300); }; // now: at once, not after the usual pause
 })();

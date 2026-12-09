@@ -104,7 +104,7 @@
     function holdings() { return s.existing.concat((s.stash || {}).deposits || []); }
     function usedBank(b) { return holdings().some(function(x){return x.bankId===b.id;}) || s.tgBankId===b.id || allProducts(s).some(function(p){return p.bankId===b.id && hasPin(p);}); }
     function hasPin(p) { return s.pins.some(function (x) { return x.productId === p.id; }) || holdings().some(function(x){return x.productId===p.id;}); }
-    function copyName(name, list, key) { var base = name.replace(/ \(copy(?: \d+)?\)$/i,'').replace(/ \(Kopie(?: \d+)?\)$/i,''); var n=1, v; do { v=base+' ('+t('bim_copySuffix')+(n===1?'':' '+n)+')'; n++; } while(list.some(function(x){return x[key]===v;})); return v; }
+    function copyName(name, list, key) { var base = name.replace(/ \(copy(?: \d+)?\)$/i,'').replace(/ \(Kopie(?: \d+)?\)$/i,''); var n=1, v; do { v = t('bim_copySuffix') + (n === 1 ? '' : ' ' + n); v = base ? base + ' (' + v + ')' : v.charAt(0).toUpperCase() + v.slice(1); n++; } while(list.some(function(x){return x[key]===v;})); return v; }
     function bankTitle(b) {
       var inherited = C.bankLimit({ bankCap: s.bankCap }, b.name), cap = b.cap != null ? A.eur(b.cap) : inherited === null ? t('bim_uncapped') : t('bim_inherit') + ': ' + A.eur(inherited);
       var n = listed(b).length;
@@ -123,7 +123,7 @@
         v = v.trim(); if (!v || s.banks.some(function (q) { return q !== b && q.name === v; })) { A.toast(t('bim_duplicate'), true); nameF.lastChild.value = b.name; return; }
         update(b, 'name', v); nameF.lastChild.value = v;
       } });
-      var children = [key(nameF, bk + ':name'), key(check(t('bim_individual'), individual, function (v) { edit(function () { if (v) b.cap = inherited === null ? 100000 : inherited; else delete b.cap; }); }), bk + ':individual'),
+      var children = [key(nameF, bk + ':name'), key(check(t('bim_individual'), individual, function (v) { edit(function (st) { var now = C.bankLimit({ bankCap: st.bankCap }, b.name); if (v) b.cap = now === null ? 100000 : now; else delete b.cap; }); }), bk + ':individual'),
         individual ? key(num(t('f_cap'), b, 'cap', { min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { if (v == null) { edit(function () { delete b.cap; }); return false; } } }), bk + ':cap') : null, // an empty field returns to the global limit
         el('div', { class: 'bim-actions' }, key(btn(t('bim_addProduct'), function () { edit(function (st) { var p = {id: nextId('p', st.products.concat((st.stash || {}).offers || [])), bankId: b.id, bank: b.name, label: '', term: 12, rate: 0, min: 0, max: 0, conv: 'simple', on: true, procDays: 0}; st.products.push(p); st.sec.offers = true; opened[bk] = opened['p:' + p.id] = true; }); }), bk + ':addProduct'),
           key(btn(t('bim_duplicateBank'), function(){ edit(function(st){var c=JSON.parse(JSON.stringify(b)); c.id=nextId('bank-',st.banks); c.name=copyName(b.name,st.banks,'name'); st.banks.push(c); [st.products,(st.stash||{}).offers||[]].forEach(function(list){list.filter(function(p){return p.bankId===b.id;}).forEach(function(p){var q=JSON.parse(JSON.stringify(p));q.id=nextId('p',allProducts(st));q.bankId=c.id;q.bank=c.name;list.push(q);});}); opened['b:'+c.id]=true;}); }), bk + ':duplicate'),
@@ -146,7 +146,7 @@
           key(field({ label: t('f_conv'), type: 'select', value: p.conv || 'simple', options: convOpts, set: function (v) { update(p, 'conv', v); } }), pk + ':conv'),
           key(num(t('q10d'), p, 'procDays', { min: 0, dflt: 0 }, Math.round), pk + ':procDays'),
           el('p', { class: 'small muted', text: t('w_procTip') }),
-          el('div', { class: 'bim-actions' }, key(btn(t('bim_duplicateProduct'), function () { edit(function (st) { var c = JSON.parse(JSON.stringify(p)); c.id = nextId('p', allProducts(st)); if(c.label) c.label=copyName(c.label,allProducts(st).filter(function(q){return q.bankId===b.id;}),'label'); st.products.push(c); opened['p:' + c.id] = true; }); }), pk + ':duplicate'),
+          el('div', { class: 'bim-actions' }, key(btn(t('bim_duplicateProduct'), function () { edit(function (st) { var c = JSON.parse(JSON.stringify(p)); c.id = nextId('p', allProducts(st)); c.label = copyName(c.label || '', allProducts(st).filter(function (q) { return q.bankId === b.id; }), 'label'); st.products.push(c); opened['p:' + c.id] = true; }); }), pk + ':duplicate'),
             key(btn(t('bim_removeProduct'), function () { if (!hasPin(p)) edit(function (st) { st.products.splice(st.products.indexOf(p), 1); st.sec.offers=st.products.length>0; }); }, pinned), pk + ':remove')),
           pinned ? el('p', { class: 'small muted', text: t('bim_productReferenced') }) : null
         ]));
