@@ -19,3 +19,5 @@ table.tbl { border-collapse: separate; border-spacing: 0; width: 100%; font-size
 .tbl td.in.ov .rs { visibility: visible; }
 .tbl td.l, .tbl th.l { text-align: left; }
 #scenTable td:first-child { font-weight: 500; }
+/* a table's note (the scenario table's bank-limit warning) reads from the left edge and stays in view while a narrow table scrolls sideways */
+.tbl > caption { text-align: left; padding: 8px 12px; position: sticky; left: 0; max-width: calc(100vw - 80px); box-sizing: border-box; }
