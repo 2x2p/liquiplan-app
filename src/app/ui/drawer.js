@@ -115,9 +115,16 @@
           key(btn(t('bim_removeBank'), function () { if (!usedBank(b) && window.confirm(t('bim_confirmRemoveBank',{name:b.name,n:productCount(b)}))) edit(function (st) { st.products=st.products.filter(function(p){return p.bankId!==b.id;}); if(st.stash.offers) st.stash.offers=st.stash.offers.filter(function(p){return p.bankId!==b.id;}); st.sec.offers=st.products.length>0; st.banks.splice(st.banks.indexOf(b), 1); }); }, usedBank(b)), bk + ':remove')),
         usedBank(b) ? el('p',{class:'small muted',text:t('bim_bankReferenced')}) : null];
       s.products.filter(function (p) { return p.bankId === b.id; }).sort(function (a, b) { return (+a.term || 0) - (+b.term || 0); }).forEach(function (p) {
-        var pk = 'p:' + p.id;
+        var pk = 'p:' + p.id, pinned = hasPin(p);
+        // move to another bank: the fold opens under the new bank; a pin or a holding keeps the product where it is
+        var move = field({ label: t('f_bank'), type: 'select', value: p.bankId, options: A.bankOptions(), names: 'bank', set: function (v) {
+          if (v === p.bankId || hasPin(p)) return;
+          edit(function (st) { var to = st.banks.filter(function (q) { return q.id === v; })[0]; if (!to) return; p.bankId = to.id; p.bank = to.name; opened['b:' + to.id] = opened[pk] = true; });
+        } });
+        move.lastChild.disabled = pinned;
         children.push(fold(pk, function () { return productTitle(p); }, [
           key(field({ label: t('bim_productName'), type: 'text', value: p.label || '', set: function (v) { update(p, 'label', v.trim()); } }), pk + ':label'),
+          key(move, pk + ':bank'), pinned ? el('p', { class: 'small muted', text: t('bim_productStays') }) : null,
           key(check(t('f_on'), p.on !== false, function (v) { update(p, 'on', v); }), pk + ':on'),
           el('div', { class: 'f2' }, key(num(t('f_term'), p, 'term', { min: 1, max: 240 }, function (v) { return Math.max(1, Math.round(v)); }), pk + ':term'), key(num(t('f_rate'), p, 'rate', { min: 0 }), pk + ':rate')),
           el('div', { class: 'f2' }, key(num(t('f_min'), p, 'min', { min: 0, eur: true }), pk + ':min'), key(num(t('f_max'), p, 'max', { min: 0, eur: true }), pk + ':max')),
