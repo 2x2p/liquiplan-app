@@ -7,7 +7,7 @@ A single-file web app that answers one question: **how long will my money safely
 **[▶ Open the app](https://julianhilgemann.github.io/liquiplan-app/)** · nothing to install, no account, everything runs in your browser.
 
 <!-- changelog:version (written by `node scripts/changelog.mjs` from src/app/i18n/changelog.js: edit that file, not these lines) -->
-**Version 1.5** · 24 November 2026 · [What's new](#whats-new)
+**Version 1.6** · 9 December 2026 · [What's new](#whats-new)
 <!-- /changelog:version -->
 
 ![Overview: KPIs, input panel and the liquidity chart](docs/screenshots/overview.png)
@@ -33,6 +33,24 @@ A single-file web app that answers one question: **how long will my money safely
 ## What's new
 
 <!-- changelog:latest (written by `node scripts/changelog.mjs` from src/app/i18n/changelog.js: edit that file, not these lines) -->
+### 1.6 · Banks and products
+
+*9 December 2026*
+
+- **New:** Banks and products are separate: a bank is entered once, with its name and, if wanted, a limit of its own. Its products sit below it, each with its own name, term and rate. A bank can have several products; banks and products can be duplicated and removed, and a product can be moved to another bank. The same editor is in the wizard (chapter 4, “Banks & products”) and in the inputs. Existing holdings and the overnight account choose their bank from a list.
+- **New:** Deposits are named by bank and product (“Bank B · Plus”): in the ladder, the actions, the selector for pinned tranches, both spreadsheets and the downloaded HTML file. Without a product name the bank stands alone.
+- **New:** Limit per bank: the former limit is now the fallback for every bank without a limit of its own. A bank’s own limit takes precedence, whether higher or lower. An empty field means “no limit”. A 0 is now a real limit at which no new deposit is possible; until now it switched the limit off. Plans from earlier versions keep their meaning. The naive comparison plan ignores limits, and the results say so whenever limits apply.
+- **New:** Export / import: besides the complete plan there are two partial files. The bank file holds banks and products (all banks or one) without balances and is imported as “update / add” or “replace all”. The holdings file holds balances, overnight money and existing deposits. An import that would leave a holding or a pinned tranche without its bank or product is refused and changes nothing. The menu is also on the blank start and in the wizard; the wizard’s JSON chapter is gone.
+- **New:** Demo Scenario: the example to load is now a made-up case with five banks, nine named products, three existing deposits, limits of their own and a fallback limit. The former example G can no longer be loaded; the self-test still calculates with it.
+- **Improved:** Imports say what they do: a refused file gives the reason in German or English and names the bank and the product. Every import that replaces something asks first and lists what it replaces, including a complete plan over an existing plan.
+- **Improved:** Rates file of earlier versions: the menu entry “Rates as JSON” is gone. Such a file can still be read, through “Import banks”. The file’s overnight rate is not taken over, and pinned tranches are never removed silently.
+- **Fixed:** A Deposit Planner file of version 2 was reported as “applied” and replaced the plan with an empty one. It is now refused with a note on the version; version 1 is read as before.
+- **Fixed:** A saved plan that the app cannot read is no longer overwritten: it is set aside, and the start screen says so and offers to save it as a file.
+- **Fixed:** With the limit per bank switched on, the optimisation stopped when a bank had a name such as “constructor”.
+
+<details>
+<summary>Before that: 1.5 and 1.4.2</summary>
+
 ### 1.5 · Few deposits and a search without a time limit
 
 *24 November 2026*
@@ -41,25 +59,15 @@ A single-file web app that answers one question: **how long will my money safely
 - **New:** Search on without a time limit: if wanted, the optimiser keeps searching after the usual plan, in rounds with ever larger budgets, until no better plan is possible. The dialog shows the round, the search nodes and the best plan so far; “Stop and keep this plan” ends the search and keeps it.
 - **Improved:** Step by step, the self-test, the methodology and the handbook know both settings. The inputs group “Solver and baseline” is now called “Optimisation and baseline”.
 
-<details>
-<summary>Before that: 1.4.2 and 1.4.1</summary>
-
 ### 1.4.2 · Handbook: gap above the search closed
 
 *24 November 2026*
 
 - **Fixed:** Handbook: a hairline gap remained between the title and the search, and the chapter’s text showed through it while scrolling. The title and the search now meet without a gap.
 
-### 1.4.1 · Interest: what the figure includes
-
-*22 November 2026*
-
-- **Improved:** Tile “Interest until T\*”: below the total it now says how much of it comes from deposits. The rest is interest on overnight money.
-- **Improved:** Ladder spreadsheet: a line at the top says that the workbook holds fixed-term deposits only and leaves out the interest on overnight money. The list of tranches therefore starts one row lower.
-
 </details>
 
-All 8 releases since 1.0 (14 November 2026): [CHANGELOG.md](CHANGELOG.md).
+All 9 releases since 1.0 (14 November 2026): [CHANGELOG.md](CHANGELOG.md).
 <!-- /changelog:latest -->
 
 ## What it does
