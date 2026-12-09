@@ -31,6 +31,19 @@
   function solverNote(res) { return res.solver && res.solver !== 'HiGHS' ? '<br>' + esc(t('k_fallback')) : ''; } // the LP solver decides which plan is found
   function gridNote(res) { var g = 0; (res.notes || []).forEach(function (n) { if (n.indexOf('grid_') === 0) g = +n.slice(5); }); return g > 1 ? '<br>' + esc(t('k_grid', { n: g })) : ''; }
 
+  // The name of a deposit, the same in every view and both spreadsheets: "<bank> · <product name>";
+  // the bank alone when the product has no name, the product name alone when the bank has none.
+  function depName(bank, label) {
+    bank = String(bank || '').trim(); label = String(label || '').trim();
+    return bank && label && bank !== label ? bank + ' · ' + label : bank || label;
+  }
+  // a tranche of the plan by that rule: a new deposit takes its product's name, a holding its own label;
+  // `own === false` leaves the holding's label out where the place already shows it beside the name
+  function trancheBank(P, tr, own) {
+    var label = tr.kind === 'existing' ? (own === false ? '' : tr.label) : (P.products[tr.k] || {}).label;
+    return depName(tr.bank, label);
+  }
+
   // ---------- legend whose entries switch series on and off (state survives re-renders) ----------
   // items: [{ key, name, color, mark: 'area' | 'line' | 'dash' }], off: { key: true } for hidden series
   function toggleLegend(box, chartId, items, off) {
@@ -55,4 +68,5 @@
 
   V.charts = charts; V.hasData = hasData; V.mLabel = mLabel; V.bucketOf = bucketOf; V.SERIES = SERIES; V.chart = chart; V.axisStyle = axisStyle;
   V.tipStyle = tipStyle; V.compact = compact; V.sw = sw; V.solverNote = solverNote; V.gridNote = gridNote; V.toggleLegend = toggleLegend;
+  V.depName = depName; V.trancheBank = trancheBank;
 })();

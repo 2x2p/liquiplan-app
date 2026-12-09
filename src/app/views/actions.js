@@ -3,18 +3,21 @@
   'use strict';
   var LP = window.LP, A = LP.app, V = LP.views, C = LP.core, $ = A.$, el = A.el, t = A.t, esc = A.esc;
   var trancheDates = V.trancheDates, trancheTotals = V.trancheTotals; // ladder.js
+  var trancheBank = V.trancheBank; // shared.js
 
   function buildActions(v) {
     var P = v.P, sim = v.sim, out = [];
     sim.tranches.forEach(function (tr) {
       var d = trancheDates(P, tr), tot = trancheTotals(tr);
       if (tr.kind !== 'existing') {
-        var prod = t('fg') + ' ' + tr.term + ' ' + t('months_short');
+        var label = String((P.products[tr.k] || {}).label || '').trim(), name = trancheBank(P, tr); // name: bank and product name, for the sentences
+        var prod = t('fg') + ' ' + tr.term + ' ' + t('months_short') + (label ? ' · ' + label : ''); // the table's Product column, beside its Bank column
+        var kind = t('fg') + ' ' + tr.term + ' ' + t('months_short');
         out.push({ type: 'place', sort: d.order, pinned: tr.pinned, when: d.now ? t('a_now', { d: A.dateStr(d.order, true) }) : t('a_until', { d: A.dateStr(d.order, true) }),
-          text: t('a_place', { a: A.eur(tr.amount), L: tr.term, b: tr.bank || '–', r: A.pct(tr.rate * 100), d: A.dateStr(d.due) }),
+          text: t('a_place', { a: A.eur(tr.amount), L: tr.term, b: name || '–', r: A.pct(tr.rate * 100), d: A.dateStr(d.due) }),
           amount: tr.amount, product: prod, bank: tr.bank, rate: tr.rate, due: A.dateStr(d.due) });
         if (tr.due < P.H) { var pay = tr.conv === 'annual' ? tr.amount * (1 + tr.rate * (tr.term - 12 * Math.floor((tr.term - 1) / 12)) / 12) : tot.payout;
-          out.push({ type: 'mat', sort: d.due, when: A.dateStr(d.due, true), text: t('a_mature', { p: prod + ' (' + (tr.bank || '–') + ')', a: A.eur2(pay) }), amount: pay, product: prod, bank: tr.bank, rate: tr.rate, due: '' }); }
+          out.push({ type: 'mat', sort: d.due, when: A.dateStr(d.due, true), text: t('a_mature', { p: kind + ' (' + (name || '–') + ')', a: A.eur2(pay) }), amount: pay, product: prod, bank: tr.bank, rate: tr.rate, due: '' }); }
       } else if (tr.due < P.H && d.due) out.push({ type: 'mat', sort: d.due, when: A.dateStr(d.due, true), text: t('a_matEx', { l: tr.label || t('d_existing'), b: tr.bank || '–', a: A.eur2(tot.payout) }),
         amount: tot.payout, product: tr.label && tr.label !== tr.bank ? tr.label : t('seriesEx'), bank: tr.bank, rate: tr.rate, due: '' });
     });

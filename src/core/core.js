@@ -303,7 +303,7 @@
       var denom = P.denom;
       var mx = num(p.max, 0) > 0 ? num(p.max) : 1e7;
       P.products.push({
-        k: P.products.length, id: p.id, term: Math.round(num(p.term)), bank: bankName(p), conv: p.conv === 'annual' || p.conv === 'compound' ? p.conv : 'simple',
+        k: P.products.length, id: p.id, term: Math.round(num(p.term)), bank: bankName(p), label: String(p.label || ''), conv: p.conv === 'annual' || p.conv === 'compound' ? p.conv : 'simple',
         min: Math.max(0, num(p.min)), max: mx, minU: Math.max(1, Math.ceil(Math.max(0, num(p.min)) / denom - 1e-9)), maxU: Math.floor(mx / denom + 1e-9),
         rate: rates, baseRate: num(p.rate)
       });

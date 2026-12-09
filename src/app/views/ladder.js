@@ -2,9 +2,11 @@
 (function () {
   'use strict';
   var LP = window.LP, A = LP.app, V = LP.views, C = LP.core, $ = A.$, el = A.el, t = A.t, esc = A.esc;
-  var mLabel = V.mLabel, bucketOf = V.bucketOf; // shared.js
+  var mLabel = V.mLabel, bucketOf = V.bucketOf, trancheBank = V.trancheBank; // shared.js
 
   function trancheName(P, tr) { return tr.kind === 'existing' ? (tr.label || t('d_existing')) : t('fg') + ' ' + tr.term + ' ' + t('months_short'); }
+  // the detail's Product field, beside its Bank field: a new deposit adds its product's name to the term
+  function trancheProduct(P, tr) { var l = tr.kind === 'existing' ? '' : String((P.products[tr.k] || {}).label || '').trim(); return trancheName(P, tr) + (l ? ' · ' + l : ''); }
   function trancheDates(P, tr) {
     var idx0 = P.idx0, pm = C.ymOf(idx0 + tr.start), dm = C.ymOf(idx0 + tr.due), out = {};
     if (tr.kind === 'existing') { out.due = findExisting(P, tr) || { y: dm.y, m: dm.m, d: 1 }; return out; }
@@ -78,7 +80,7 @@
       var li = 0; while (li < laneEnd.length && laneEnd[li] > tr.start) li++;
       if (li === laneEnd.length) { lanes.push(el('div', { class: 'g-row' })); g.appendChild(lanes[li]); }
       laneEnd[li] = Math.max(tr.due, tr.start + Math.ceil((w + 4) / ppm));
-      var label = A.eur(tr.amount) + ' · ' + A.pct(tr.rate * 100) + (w >= 200 && tr.bank ? ' · ' + tr.bank : ''), title = trancheTitle(P, tr);
+      var label = A.eur(tr.amount) + ' · ' + A.pct(tr.rate * 100) + (w >= 200 && trancheBank(P, tr) ? ' · ' + trancheBank(P, tr) : ''), title = trancheTitle(P, tr);
       var bar = el('button', { type: 'button', class: 'g-bar' + (b === 'f1' ? ' light' : '') + (tr.pinned ? ' pin' : '') + (lad.open === ri ? ' sel' : ''), style: 'left:' + x0 + 'px;width:' + w + 'px;background:' + A.css('--c-' + b), title: title, 'aria-label': title,
         onclick: function () { lad.open = ri; Array.prototype.forEach.call(g.querySelectorAll('.g-bar.sel'), function (n) { n.classList.remove('sel'); }); bar.classList.add('sel'); var box = $('trancheDetail'); box.innerHTML = ''; box.appendChild(trancheDetail(tr)); } }, w >= 104 ? label : (w >= 52 ? A.n0(tr.amount / 1000) + 'k' : ''));
       lanes[li].appendChild(bar);
@@ -114,7 +116,7 @@
       nAct++;
       var b = tr.kind === 'existing' ? 'ex' : bucketOf(tr.term), before = tr.start < j0, after = tr.due > j0 + 12;
       var cap = el('div', { class: 'yv-cap' }, el('span', { class: 'yv-main', text: A.eur(tr.amount) + ' · ' + trancheName(P, tr) + ' · ' + A.pct(tr.rate * 100) }),
-        el('span', { class: 'yv-side', text: (tr.bank ? tr.bank + ' · ' : '') + mLabel(P, tr.start) + ' → ' + (tr.due < H ? mLabel(P, tr.due) : '> ' + mLabel(P, H - 1)) + (tr.pinned ? ' · ' + t('d_pinned') : '') }));
+        el('span', { class: 'yv-side', text: (trancheBank(P, tr, false) ? trancheBank(P, tr, false) + ' · ' : '') + mLabel(P, tr.start) + ' → ' + (tr.due < H ? mLabel(P, tr.due) : '> ' + mLabel(P, H - 1)) + (tr.pinned ? ' · ' + t('d_pinned') : '') }));
       var bar = el('span', { class: 'yv-bar' + (before ? ' cut-l' : '') + (after ? ' cut-r' : '') + (tr.pinned ? ' pin' : ''), style: 'left:' + ((a0 - j0) / 12 * 100) + '%;width:' + ((a1 - a0) / 12 * 100) + '%;background:' + A.css('--c-' + b) });
       var row = el('button', { type: 'button', class: 'yv-row' + (lad.open === ri ? ' sel' : ''), 'aria-expanded': lad.open === ri ? 'true' : 'false', 'aria-label': trancheTitle(P, tr),
         onclick: function () { lad.open = lad.open === ri ? null : ri; renderLadder(); } }, cap, el('span', { class: 'yv-track' }, bar, tsIn ? el('i', { class: 'yv-t', style: 'left:' + tsPos + '%' }) : null));
@@ -125,11 +127,11 @@
     g.appendChild(rowsBox);
     g.appendChild(el('div', { class: 'yv-sum', text: t(nAct === 1 ? 'l_sum1' : 'l_sum', { y: lad.year, n: nAct, a: A.eur(placed), b: A.eur(matured) }) + (tsIn ? ' · ' + t('l_ts', { m: mLabel(P, sim.Tstar) }) : '') }));
   }
-  function trancheTitle(P, tr) { return trancheName(P, tr) + ' · ' + tr.bank + ' · ' + A.eur(tr.amount) + ' · ' + A.pct(tr.rate * 100) + ' · ' + mLabel(P, tr.start) + ' → ' + (tr.due < P.H ? mLabel(P, tr.due) : '> ' + mLabel(P, P.H - 1)); }
+  function trancheTitle(P, tr) { var b = trancheBank(P, tr, false); return trancheName(P, tr) + (b ? ' · ' + b : '') + ' · ' + A.eur(tr.amount) + ' · ' + A.pct(tr.rate * 100) + ' · ' + mLabel(P, tr.start) + ' → ' + (tr.due < P.H ? mLabel(P, tr.due) : '> ' + mLabel(P, P.H - 1)); }
   function trancheDetail(tr) {
     var v = A.view, P = v.P, d = trancheDates(P, tr), tot = trancheTotals(tr);
     function dd(k, val) { return el('div', null, el('dt', { text: k }), el('dd', { text: val })); }
-    var items = [dd(t('d_product'), trancheName(P, tr) + (tr.pinned ? ' (' + t('d_pinned') + ')' : '')), dd(t('d_bank'), tr.bank || '–'), dd(t('d_amount'), A.eur(tr.amount)), dd(t('d_rate'), A.pct(tr.rate * 100)),
+    var items = [dd(t('d_product'), trancheProduct(P, tr) + (tr.pinned ? ' (' + t('d_pinned') + ')' : '')), dd(t('d_bank'), tr.bank || '–'), dd(t('d_amount'), A.eur(tr.amount)), dd(t('d_rate'), A.pct(tr.rate * 100)),
       dd(t('d_conv'), t('conv_' + tr.conv))];
     if (tr.kind !== 'existing') { items.push(dd(t('d_order'), d.now ? t('a_now', { d: A.dateStr(d.order, true) }) : A.dateStr(d.order, true))); items.push(dd(t('d_placed'), A.dateStr(d.value, true))); }
     items.push(dd(t('d_due'), d.due ? A.dateStr(d.due, true) : '–')); items.push(dd(t('d_payout'), A.eur2(tot.payout))); items.push(dd(t('d_interest'), A.eur2(tot.interest))); items.push(dd(t('d_yield'), A.pct(tot.yield * 100)));
