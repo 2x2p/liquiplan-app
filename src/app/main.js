@@ -18,16 +18,53 @@
     $('modal').classList.remove('open'); behind(false);
     try { $('btnMenu').focus(); } catch (e) { /* ignore */ } // back to where the dialog was opened from
   }
+  /* ---------- why an import was refused, in the reader's language ----------
+     The core throws errors with an English message, a `code` and `info` (names, not ids); the app's own refusals
+     carry a text key. Each code has a key "imp_<code>" in de.js and en.js. */
+  function refusal(key, vars) { var e = new Error(key); e.key = key; e.vars = vars; return e; }
+  function fileKind(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return '';
+    if (obj.format === 'liquiplan-bank-catalogue') return 'catalogue';
+    if (obj.format === 'liquiplan-holdings') return 'holdings';
+    if (LP.core.isLegacyRates(obj)) return 'rates';
+    if (LP.wizardJson.is(obj) || (obj.format == null && (Array.isArray(obj.products) || (obj.state && typeof obj.state === 'object')))) return 'plan';
+    return '';
+  }
+  function quote(s) { return t('imp_q', { s: s }); } // a name in the language's quotation marks
+  function productName(p) {
+    if (!p) return quote(t('imp_unknownProduct'));
+    var label = String(p.label || '').trim();
+    return quote([p.bank || t('bim_unassigned')].concat(label ? [label] : [], p.term ? [p.term === 1 ? t('imp_month') : t('imp_months', { n: p.term })] : []).join(' · '));
+  }
+  function holdingName(h) {
+    if (!h) return quote(t('imp_unknownHolding'));
+    var label = String(h.label || '').trim(), parts = label ? [label] : [];
+    if (h.bank) parts.push(h.bank);
+    if (h.amount != null) parts.push(A.eur(h.amount));
+    return quote(parts.join(' · ') || t('imp_unknownHolding'));
+  }
+  function monthName(s) { var d = LP.core.parseISO(s); return d && d.m >= 1 && d.m <= 12 ? A.monthLabel({ y: d.y, m: d.m }, true) : String(s || '?'); }
+  function explain(e) {
+    if (e && e.key) return t(e.key, e.vars);
+    var i = (e && e.info) || {}, key = e && e.code ? 'imp_' + e.code : '';
+    if (key && !i.name && LP.i18n.de[key + 'Anon'] != null) key += 'Anon'; // a bank entry without a usable name
+    if (key && LP.i18n.de[key] != null) return t(key, { name: quote(i.name || ''), bank: quote(i.bank || t('bim_unassigned')), product: productName(i.product), holding: holdingName(i.holding), month: monthName(i.month), merge: t('bim_importMerge'), banks: t('bim_banksProducts') });
+    if (e && e.name === 'Error' && e.message) return e.message; // a plain error without a code: its own words
+    return t('imp_badFile'); // a JavaScript error (TypeError and the like) is never shown as such
+  }
   function applyState(obj) { // accepts our own state or the wizard JSON of specification G; nothing is changed unless the whole input is valid
-    if (obj && (obj.format === 'liquiplan-bank-catalogue' || obj.format === 'liquiplan-holdings' || LP.core.isLegacyRates(obj))) throw new Error(t('bim_wrongFile'));
+    var kind = fileKind(obj);
+    if (kind === 'catalogue' || kind === 'holdings' || kind === 'rates') throw refusal('bim_wrongFile');
     if (LP.wizardJson.is(obj)) {
       // version 1 (or none) of the predecessor's format is read as 1.5 read it; later versions are a different format
-      if (obj.version != null && String(obj.version) !== '1') throw new Error(t('bim_wrongSpec', { v: String(obj.version).slice(0, 20) }));
+      if (obj.version != null && String(obj.version) !== '1') throw refusal('bim_wrongSpec', { v: String(obj.version).slice(0, 20) });
       obj = LP.wizardJson.read(obj);
     } else if (obj && obj.state && typeof obj.state === 'object') obj = obj.state;
-    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.products)) throw new Error('products');
-    var next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone;
-    commit(next);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !Array.isArray(obj.products)) throw refusal('imp_badPlan');
+    try {
+      var next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone;
+      commit(next);
+    } catch (e) { throw e && typeof e.code === 'string' ? e : refusal('imp_badPlan'); } // a plan that cannot be read or shown: one clear message
   }
   A.applyState = applyState;
   // Partial imports are validated against a copy of the current state before it is replaced.
@@ -65,7 +102,10 @@
   function importBanks(mode) {
     openModal(t(mode === 'merge' ? 'bim_importMerge' : 'bim_importReplace'),
       t(mode === 'merge' ? 'bim_mergeHint' : 'bim_replaceHint'), '', 'liquiplan-banks.json', function (obj) {
-        var legacy = LP.core.isLegacyRates(obj);
+        var kind = fileKind(obj);
+        if (kind === 'holdings') throw refusal('imp_isHoldings', { a: t('bim_holdImport') });
+        if (kind === 'plan') throw refusal('imp_isPlan', { a: t('imJson') });
+        var legacy = kind === 'rates';
         if (legacy) obj = LP.core.legacyRatesCatalogue(A.state, obj);
         var next = LP.core.importBankCatalogue(A.state, obj, mode), renamed = obj.banks.filter(function (b) {
           return A.state.banks.some(function (x) { return x.id === b.id && x.name !== b.name; });
@@ -150,7 +190,11 @@
     $('btnBankExport').onclick=function(){closeMenu();exportBanks();};
     $('btnBankSingle').onclick=function(){closeMenu();selectBankExport();};
     $('btnHoldingsExport').onclick=function(){closeMenu();openModal(t('bim_holdExport'),t('bim_holdHint'),JSON.stringify(LP.core.holdingsJSON(A.state),null,2),'liquiplan-holdings.json',null);};
-    $('btnHoldingsImport').onclick=function(){closeMenu();openModal(t('bim_holdImport'),t('bim_holdHint'),'','liquiplan-holdings.json',function(obj){var next=LP.core.importHoldings(A.state,obj);if(!window.confirm(t('bim_holdConfirm')))return false;applyPartial(next);});};
+    $('btnHoldingsImport').onclick=function(){closeMenu();openModal(t('bim_holdImport'),t('bim_holdHint'),'','liquiplan-holdings.json',function(obj){
+      var kind = fileKind(obj);
+      if (kind === 'catalogue' || kind === 'rates') throw refusal('imp_isCatalogue', { a: t('bim_importMerge'), b: t('bim_importReplace') });
+      if (kind === 'plan') throw refusal('imp_isPlan', { a: t('imJson') });
+      var next=LP.core.importHoldings(A.state,obj);if(!window.confirm(t('bim_holdConfirm')))return false;applyPartial(next);});};
     $('modalClose').onclick = closeModal;
     $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
     $('modalCopy').onclick = function () {
@@ -159,7 +203,12 @@
       try { navigator.clipboard.writeText(ta.value).then(function () { A.toast(t('copied')); }, fallback); } catch (e) { fallback(); }
     };
     $('modalSave').onclick = function () { A.saveFile(modalName, $('modalText').value, 'application/json'); };
-    $('modalApply').onclick = function () { try { if (modalApply(JSON.parse($('modalText').value)) === false) return; closeModal(); A.toast(t('imported')); } catch (e) { A.toast(t('badJson', { e: e.message }), true); } };
+    $('modalApply').onclick = function () {
+      var obj;
+      try { obj = JSON.parse($('modalText').value); } catch (e) { A.toast(t('badJson', { e: e.message }), true); return; } // not JSON at all
+      try { if (modalApply(obj) === false) return; } catch (e2) { A.toast(t('imp_refused', { e: explain(e2) }), true); return; } // read, then refused: nothing changed
+      closeModal(); A.toast(t('imported'));
+    };
     $('modalFile').onchange = function () { var f = $('modalFile').files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { $('modalText').value = String(rd.result || ''); }; rd.readAsText(f); };
     $('wfYear').onclick = function () { A.wf.mode = 'y'; A.wf.idx = 0; A.renderWf(); }; $('wfMonth').onclick = function () { A.wf.mode = 'm'; A.wf.idx = 0; A.renderWf(); };
     $('wfSel').onchange = function () { A.wf.idx = +$('wfSel').value; A.renderWf(); };
