@@ -82,6 +82,20 @@
       });
   }
 
+  // ---------- a saved plan that could not be read (ui/state.js set it aside) ----------
+  function asideKey() { return A.unreadableSave || A.setAside.list()[0] || null; }
+  function syncAside() { var k = asideKey(); $('asideNote').classList.toggle('hide', !k); return k; }
+  function saveAside() {
+    var k = asideKey(); if (!k) return;
+    var text = A.setAside.text(k) || '', json = true, when = String(k.split(':unreadable:')[1] || '').replace(/\D/g, '').slice(0, 12); // yyyymmddhhmm of setting it aside
+    try { JSON.parse(text); } catch (e) { json = false; }
+    A.saveFile(t('unr_file') + '_' + when + (json ? '.json' : '.txt'), text, json ? 'application/json' : 'text/plain');
+  }
+  function dropAside() { // the autosave may still hold the same unreadable text: the current plan takes its place, or the next start would set it aside again
+    var k = asideKey(); if (!k || !window.confirm(t('unr_confirm'))) return;
+    A.setAside.drop(k); A.save(true); syncAside();
+  }
+
   // ---------- events ----------
   function isNarrow() { return window.matchMedia('(max-width: 1100px)').matches; }
   function syncInputsBtn() { var sh = $('shell'), open = isNarrow() ? sh.classList.contains('drawer') : !sh.classList.contains('side-off'); $('btnInputs').setAttribute('aria-expanded', open ? 'true' : 'false'); }
@@ -105,6 +119,7 @@
     $('selScenario').onchange = function () { A.state.rateScenario = $('selScenario').value; A.save(); A.markStale(); };
     $('btnOptimize').onclick = function () { A.run(); }; $('btnStaleRun').onclick = function () { A.run(); };
     $('emptyWizard').onclick = function () { A.wizard.show(0); };
+    $('asideSave').onclick = saveAside; $('asideDrop').onclick = dropAside;
     $('emptyExample').onclick = function () { // load the demo scenario; the analysis waits for "Optimieren"
       var keep = A.lang; A.state = A.normalize(LP.presets.demo()); A.state.lang = keep; A.state.wizDone = true;
       A.save(); A.renderStatic(); A.renderSide(); A.markStale(); // ready to calculate; "Optimieren" starts it
@@ -165,7 +180,7 @@
   // ---------- start ----------
   wire();
   window.__echartsReady = function () { A.renderAll(); };
-  A.renderStatic(); A.renderSide(); A.renderAll();
+  A.renderStatic(); A.renderSide(); A.renderAll(); syncAside();
   if (isNarrow()) $('shell').classList.remove('drawer');
   syncInputsBtn(); window.addEventListener('resize', syncInputsBtn);
   A.solver.start(); // warms up the solver only; nothing is calculated until "Optimieren" is pressed

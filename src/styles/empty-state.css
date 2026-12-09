@@ -8,6 +8,13 @@
 .kpis.skeleton .kpi > * { min-width: 0; } /* a placeholder bar never widens its tile */
 .empty-state { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 40px 24px 36px; }
 .empty-state.hide { display: none; }
+/* a saved plan this version could not read was set aside: say so first, with a way to keep it and a way to let it go */
+.aside-note { order: -2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.aside-note p { flex: 1 1 28ch; min-width: 0; margin: 0; }
+.aside-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.aside-note .btn { background: var(--surface); }
+.aside-note .btn:hover { background: var(--surface-2); }
+@media (max-width: 720px) { .aside-acts { width: 100%; } .aside-acts .btn { flex: 1 1 0; min-height: 44px; } }
 .es-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--fill); color: var(--muted); display: grid; place-items: center; margin-bottom: 4px; }
 .es-icon svg { width: 36px; height: 36px; margin: 0 0 1px 1px; } /* optically centred: the glyph's mass sits right of its axis */
 .empty-state h2 { font-size: 20px; margin-top: 4px; }

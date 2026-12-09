@@ -61,7 +61,19 @@
       A.unreadableSave = prefix + new Date().toISOString(); ls.setItem(A.unreadableSave, raw);
     } catch (e) { /* storage unavailable or full */ }
   }
+  /* The copies set aside so far (this start's or an earlier one's), for the notice on the start screen: the newest
+     first. `text` reads one, `drop` deletes it. Storage that cannot be read reports none. */
+  A.setAside = {
+    list: function () {
+      var out = [], prefix = STORE + ':unreadable:';
+      try { var ls = window.localStorage, i, k; for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && k.indexOf(prefix) === 0) out.push(k); } } catch (e) { /* storage unavailable */ }
+      return out.sort().reverse(); // the key ends in the ISO time it was set aside
+    },
+    text: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    drop: function (k) { try { window.localStorage.removeItem(k); } catch (e) { /* ignore */ } if (A.unreadableSave === k) A.unreadableSave = null; }
+  };
   A.state = loadState();
   var saveTimer = null;
-  A.save = function () { clearTimeout(saveTimer); saveTimer = setTimeout(function () { try { window.localStorage.setItem(STORE, JSON.stringify(A.state)); } catch (e) { /* ignore */ } }, 300); };
+  function write() { try { window.localStorage.setItem(STORE, JSON.stringify(A.state)); } catch (e) { /* ignore */ } }
+  A.save = function (now) { clearTimeout(saveTimer); if (now === true) write(); else saveTimer = setTimeout(write, 300); }; // now: at once, not after the usual pause
 })();
