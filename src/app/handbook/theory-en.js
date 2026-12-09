@@ -13,7 +13,7 @@
       aria: 'Plane of the amounts a (across) and b (up) with the feasible region, conditions 1 to 4, the contour of the objective and the path of the simplex. Arrow keys: step forward and back.',
       axA: 'a · 12 months', axB: 'b · 24 months',
       back: 'Back', next: 'Next', play: 'Play', pause: 'Pause', reset: 'Start again',
-      cons: ['a + b ≤ 90: the buffer stays today.', 'Month 12: payment Z, the buffer stays.', 'a ≤ 60: cap at bank A', 'b ≤ 60: cap at bank B'], binding: 'binding',
+      cons: ['a + b ≤ 90: the buffer stays today.', 'Month 12: payment Z, the buffer stays.', 'a ≤ 60: limit at bank A', 'b ≤ 60: cap at bank B'], binding: 'binding',
       r12: 'Rate 12 months', r24: 'Rate 24 months', z: 'Payment Z in month 12', grid: 'Show whole steps of €10,000',
       hint: 'Condition 2 can also be dragged by the round handle on the right. In the picture, the arrow keys step forward and back.',
       corner: 'a = {a}; b = {b}', start: 'Start', step: 'Step {i} of {n}', optimum: 'Optimum', gain: 'Gain over overnight money: {z}',

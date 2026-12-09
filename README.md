@@ -108,14 +108,14 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/start.png" alt="Blank start screen with the Handbook button and a link into the handbook"><br><sub>Start: a blank slate with two ways in, and the handbook</sub></td>
-<td width="50%"><img src="docs/screenshots/ready.png" alt="Example loaded, ready to optimise"><br><sub>Data loaded: Optimise is now active</sub></td>
+<td width="50%"><img src="docs/screenshots/ready.png" alt="Demo Scenario loaded, ready to optimise"><br><sub>Data loaded: Optimise is now active</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/wizard.png" alt="Setup wizard"><br><sub>Six-chapter setup wizard</sub></td>
-<td width="50%"><img src="docs/screenshots/ladder.png" alt="Deposit ladder as Gantt bars, with the Download button in the card's head"><br><sub>Ladder: one bar per tranche, and the spreadsheet download</sub></td>
+<td width="50%"><img src="docs/screenshots/wizard.png" alt="Setup wizard at the Banks &amp; products chapter: Bank A with its own limit and the product Flex open"><br><sub>Setup wizard: banks with their products and limits</sub></td>
+<td width="50%"><img src="docs/screenshots/ladder.png" alt="Deposit ladder as Gantt bars labelled with bank and product, with the Download button in the card's head"><br><sub>Ladder: one bar per tranche, and the spreadsheet download</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/actions.png" alt="Dated action list"><br><sub>What to do, and when</sub></td>
+<td><img src="docs/screenshots/actions.png" alt="Dated action list, with product and bank in their own columns"><br><sub>What to do, and when</sub></td>
 <td><img src="docs/screenshots/strat.png" alt="Strategy comparison"><br><sub>Optimised vs. two baselines</sub></td>
 </tr>
 <tr>
