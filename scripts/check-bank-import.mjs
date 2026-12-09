@@ -72,17 +72,29 @@ export async function bankImportSmoke() {
     // a complete plan that cannot be read or shown does not replace the plan, and says so plainly
     for (const [name, bad] of [['a product that is null', { ...clone(plan), products: [null] }], ['parked offers that are not a list', { ...clone(plan), stash: { offers: { a: 1 } } }], ['a parked holding that is null', { ...clone(plan), stash: { deposits: [null] } }], ['no products', { giro: 5 }]]) {
       r = await via('btnImJson', bad);
-      check('complete plan with ' + name + ': plan kept, one clear message', r.same && r.savedSame && r.open && r.msg.startsWith('Import abgelehnt:') && /Gesamtplan/.test(r.msg) && noIds(r.msg));
+      check('complete plan with ' + name + ': plan kept, one clear message, nothing asked', r.same && r.savedSame && r.open && r.asked.length === 0 && r.msg.startsWith('Import abgelehnt:') && /Gesamtplan/.test(r.msg) && noIds(r.msg));
     }
+
+    // a complete plan over a plan with data asks first (only once the file has been read); the blank start is not asked about
+    const other = { ...clone(plan), giro: 777, banks: [{ id: 'zz-o', name: 'Omega Bank' }], products: [{ id: 'zz-o1', bankId: 'zz-o', term: 3, rate: 1, min: 0, max: 0, conv: 'simple', on: true }], existing: [], pins: [] };
+    r = await via('btnImJson', other, false);
+    check('complete plan over a plan with data: asks once, No changes nothing', r.same && r.savedSame && r.open && r.asked.length === 1 && /Gesamtplan/.test(r.asked[0]) && !r.msg);
+    r = await via('btnImJson', { format: 'deposit-savings-planner', version: 1, input: { start: '2026-11-14', liquidity: 500 } }, false);
+    check('a Deposit Planner file over a plan with data: asks too', r.same && r.open && r.asked.length === 1);
+    r = await via('btnImJson', { state: other }, true);
+    check('complete plan over a plan with data: Yes replaces it ({state} wrapper)', !r.same && !r.open && r.asked.length === 1 && A.state.giro === 777);
+    A.applyState(A.blankState(A.lang));
+    r = await via('btnImJson', clone(plan), false);
+    check('complete plan over the blank start: imported without a question', !r.same && !r.open && r.asked.length === 0 && A.state.giro === 20000);
 
     // the predecessor's format: version 1 is read (even without offers or cash), a later version is refused by name
     r = await via('btnImJson', { format: 'deposit-savings-planner', version: 2, input: { start: '2026-12-01', products: [{ name: 'X', term: 12, rate: 3 }] } });
-    check('deposit-savings-planner version 2 is refused, naming the version', r.same && r.savedSame && /Version 2/.test(r.msg) && /Version 1/.test(r.msg));
+    check('deposit-savings-planner version 2 is refused, naming the version, without a question', r.same && r.savedSame && r.asked.length === 0 && /Version 2/.test(r.msg) && /Version 1/.test(r.msg));
     $('langEn').click();
     r = await via('btnImJson', { format: 'deposit-savings-planner', version: 2, input: { products: [] } });
     check('deposit-savings-planner version 2 (en): version named', r.same && /version 2/.test(r.msg) && /version 1/.test(r.msg));
     r = await via('btnImJson', { format: 'deposit-savings-planner', version: 1, input: { start: '2026-11-14', weeklyEnabled: true, weeklyBalance: 1234, weeklyRate: 2, deposits: [{ name: 'Delta Bank', maturity: '2027-02-15', sum: 3000 }] } });
-    check('deposit-savings-planner version 1 without offers or cash is read', !r.same && !r.msg && A.state.tg === 1234 && A.state.existing.length === 1 && A.state.products.length === 0);
+    check('deposit-savings-planner version 1 without offers or cash is read', !r.same && !r.msg && r.asked.length === 1 && A.state.tg === 1234 && A.state.existing.length === 1 && A.state.products.length === 0);
 
     // a 1.5 rates file, in both modes, into a plan with a holding at a bank without offers (Beta Bank)
     for (const mode of ['merge', 'replace']) {

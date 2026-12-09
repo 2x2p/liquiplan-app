@@ -52,7 +52,7 @@
     if (e && e.name === 'Error' && e.message) return e.message; // a plain error without a code: its own words
     return t('imp_badFile'); // a JavaScript error (TypeError and the like) is never shown as such
   }
-  function applyState(obj) { // accepts our own state or the wizard JSON of specification G; nothing is changed unless the whole input is valid
+  function applyState(obj, ask) { // accepts our own state or the wizard JSON of specification G; nothing is changed unless the whole input is valid
     var kind = fileKind(obj);
     if (kind === 'catalogue' || kind === 'holdings' || kind === 'rates') throw refusal('bim_wrongFile');
     if (LP.wizardJson.is(obj)) {
@@ -61,12 +61,29 @@
       obj = LP.wizardJson.read(obj);
     } else if (obj && obj.state && typeof obj.state === 'object') obj = obj.state;
     if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !Array.isArray(obj.products)) throw refusal('imp_badPlan');
-    try {
-      var next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone;
-      commit(next);
-    } catch (e) { throw e && typeof e.code === 'string' ? e : refusal('imp_badPlan'); } // a plan that cannot be read or shown: one clear message
+    var next;
+    try { next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone; }
+    catch (e) { throw planError(e); }
+    if (ask) { // asked only once the file has been read and shown without error; No changes nothing
+      try { renders(next); } catch (e2) { throw planError(e2); }
+      if (!ask()) return false;
+    }
+    try { commit(next); } catch (e3) { throw planError(e3); }
   }
-  A.applyState = applyState;
+  function planError(e) { return e && typeof e.code === 'string' ? e : refusal('imp_badPlan'); } // a plan that cannot be read or shown: one clear message
+  A.applyState = function (obj) { applyState(obj); }; // from code: no question
+  // Anything entered or loaded counts; the blank start (nothing entered) is replaced without a question.
+  function isBlank(s) {
+    var stash = s.stash || {};
+    return !A.hasData(s) && ['products', 'existing', 'streams', 'oneoffs', 'pins', 'rateEvents', 'banks'].every(function (k) { return !(s[k] || []).length; }) &&
+      Object.keys(stash).every(function (k) { return !Array.isArray(stash[k]) || !stash[k].length; }) && !Object.keys(s.overrides || {}).length;
+  }
+  function importPlan(obj) { return applyState(obj, function () { return isBlank(A.state) || window.confirm(t('imp_planConfirm')); }); }
+  function renders(next) { // shows `next` and then the current state again, so that a state that cannot be shown is refused before any question
+    var prev = A.state; A.state = next;
+    try { A.renderStatic(); A.renderSide(); A.wizard.render(); }
+    finally { A.state = prev; A.renderStatic(); A.renderSide(); A.wizard.render(); }
+  }
   // Partial imports are validated against a copy of the current state before it is replaced.
   function applyPartial(next) { commit(next); }
   // An import replaces the state only if the new state also renders; otherwise the previous state comes back and nothing is saved.
@@ -184,7 +201,7 @@
     $('btnDlHtml').onclick = function () { closeMenu(); A.saveFile('Liquiditaetsplaner_' + stamp() + '.html', A.buildHtml(), 'text/html'); };
     $('btnDlXlsx').onclick = function () { closeMenu(); A.exportXlsx(); };
     $('btnDlJson').onclick = function () { closeMenu(); openModal(t('stateTitle'), t('stateHint'), JSON.stringify(A.state, null, 2), 'Liquiditaetsplan_' + stamp() + '.json', null); };
-    $('btnImJson').onclick = function () { closeMenu(); openModal(t('stateTitle'), t('stateHint'), '', 'Liquiditaetsplan.json', applyState); };
+    $('btnImJson').onclick = function () { closeMenu(); openModal(t('stateTitle'), t('stateHint'), '', 'Liquiditaetsplan.json', importPlan); };
     $('btnBankMerge').onclick=function(){closeMenu();importBanks('merge');};
     $('btnBankReplace').onclick=function(){closeMenu();importBanks('replace');};
     $('btnBankExport').onclick=function(){closeMenu();exportBanks();};
