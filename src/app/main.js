@@ -19,9 +19,12 @@
     try { $('btnMenu').focus(); } catch (e) { /* ignore */ } // back to where the dialog was opened from
   }
   function applyState(obj) { // accepts our own state or the wizard JSON of specification G; nothing is changed unless the whole input is valid
-    if (obj && (obj.format === 'liquiplan-bank-catalogue' || obj.format === 'liquiplan-holdings' || (!obj.format && obj.v == null && obj.startDate == null && Array.isArray(obj.products) && 'tgRate' in obj && !('giro' in obj)))) throw new Error(t('bim_wrongFile'));
-    if (LP.wizardJson.is(obj)) { if (!Array.isArray(obj.input.offers) && !('liquidity' in obj.input)) throw new Error(t('bim_wrongSpec')); obj = LP.wizardJson.read(obj); }
-    else if (obj && obj.state && typeof obj.state === 'object') obj = obj.state;
+    if (obj && (obj.format === 'liquiplan-bank-catalogue' || obj.format === 'liquiplan-holdings' || LP.core.isLegacyRates(obj))) throw new Error(t('bim_wrongFile'));
+    if (LP.wizardJson.is(obj)) {
+      // version 1 (or none) of the predecessor's format is read as 1.5 read it; later versions are a different format
+      if (obj.version != null && String(obj.version) !== '1') throw new Error(t('bim_wrongSpec', { v: String(obj.version).slice(0, 20) }));
+      obj = LP.wizardJson.read(obj);
+    } else if (obj && obj.state && typeof obj.state === 'object') obj = obj.state;
     if (!obj || typeof obj !== 'object' || !Array.isArray(obj.products)) throw new Error('products');
     var next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone;
     commit(next);

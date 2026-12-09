@@ -134,9 +134,11 @@
     });
   }
   // Atomic: work on a clone and reject rather than orphan holdings or pins.
-  // Legacy LiquiPlan rates exports contain a flat list of products and an overnight rate.
-  // Convert the catalogue by exact bank name, without importing private savings settings.
-  function isLegacyRates(obj) { return !!(obj && typeof obj === 'object' && !obj.format && obj.v == null && obj.startDate == null && !('giro' in obj) && 'tgRate' in obj && Array.isArray(obj.products)); }
+  // Legacy rates exports (1.5, "Zinssätze als JSON") are exactly { tgRate, tgBank, products }: a flat list of products
+  // named by bank, and an overnight rate. Convert them into a catalogue by exact bank name, without importing
+  // private savings settings.
+  var legacyKeys = ['tgRate', 'tgBank', 'products'];
+  function isLegacyRates(obj) { return !!(obj && typeof obj === 'object' && !Array.isArray(obj) && Array.isArray(obj.products) && 'tgRate' in obj && Object.keys(obj).every(function (k) { return legacyKeys.indexOf(k) >= 0; })); }
   function legacyRatesCatalogue(state, obj) {
     if(!isLegacyRates(obj)) throw new Error('Expected legacy rates JSON');
     var s=copyJSON(state); syncBanks(s); var catalogue={format:'liquiplan-bank-catalogue',version:1,banks:[],products:[],parkedProducts:[]}, old=bankCatalogue(s), used=new Set(s.banks.map(function(b){return b.id;})), n=1;
