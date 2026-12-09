@@ -16,7 +16,11 @@
     for (k in DEFAULTS) if (s[k] == null) s[k] = DEFAULTS[k];
     if (!C.parseISO(s.startDate)) s.startDate = C.iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
     s.tax = Object.assign({ on: false, church: 0, allowance: 1000 }, s.tax || {});
-    s.bankCap = s.bankCap ? Object.assign({ on: false, cap: null }, s.bankCap) : { on: false, cap: 100000 };
+    if (Array.isArray(s.banks)) s.bankCap = s.bankCap ? Object.assign({ on: false, cap: null }, s.bankCap) : { on: false, cap: 100000 };
+    else { // saved before bank records (1.5 and older): an emptied field stored 0, which that optimiser read as no limit; keep that meaning
+      s.bankCap = Object.assign({ on: false, cap: 100000 }, s.bankCap || {});
+      var oldCap = +s.bankCap.cap; s.bankCap.cap = !isFinite(oldCap) ? 100000 : oldCap > 0 ? oldCap : null;
+    }
     s.trancheCap = Object.assign({ on: false, max: 6 }, s.trancheCap || {}); // at most `max` new deposits in the plan (pinned ones count)
     s.trancheCap.on = !!s.trancheCap.on; s.trancheCap.max = isFinite(+s.trancheCap.max) && +s.trancheCap.max >= 1 ? Math.min(999, Math.round(+s.trancheCap.max)) : 6;
     s.unlimited = s.unlimited === true; // search on without a time limit after the plan of the usual budgets
