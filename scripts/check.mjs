@@ -15,7 +15,7 @@
 //      in both languages; a few fixed searches find what they should;
 //   4. every example (LP.presetIds) is optimised; its plan must pass the app's own verification, and its T* and placements
 //      must equal scripts/baseline.json (skipped with a note when HiGHS did not load: the fallback solver may differ).
-//      Two examples are optimised a second time with a limit on the number of new deposits (LIMITS): the plan must keep
+//      Three examples are optimised a second time with a limit on the number of new deposits (LIMITS): the plan must keep
 //      it, must not reach a later month than the plan without the limit, and must equal its own baseline entry;
 //   5. the search without a time limit: one run that ends by itself with the plan of the usual budgets, and one that is
 //      ended by hand and must keep a verified plan;
@@ -44,7 +44,7 @@ const flag = (name) => args.includes('--' + name);
 const opt = (name, dflt) => { const a = args.find((x) => x.startsWith('--' + name + '=')); return a ? a.split('=')[1] : dflt; };
 const BROWSERS = opt('browser', 'chromium') === 'all' ? ['chromium', 'firefox', 'webkit'] : [opt('browser', 'chromium')];
 const WIDTHS = [360, 768, 1440];
-const LIMITS = { g: 4, ruhestand: 6 }; // examples that are also optimised with a limit on the number of new deposits
+const LIMITS = { g: 4, demo: 6, ruhestand: 6 }; // examples that are also optimised with a limit on the number of new deposits
 
 // ---------- reporting ----------
 const failures = [], warnings = [], notes = [];
@@ -228,7 +228,6 @@ async function inBrowser(name) {
       fresh.presets[key] = { rateScenario: r.scenario, Tstar: r.Tstar, T: r.T, placements: r.placements, digest: r.digest };
       if (flag('update-baseline')) return;
       const b = baseline && baseline.presets[key];
-      if (!b && key === 'demo') { note(tag('demo: new scenario; verified, numerical baseline not yet recorded')); return; }
       if (!b) { check(false, tag(`${key}: baseline`), 'no entry in scripts/baseline.json (run with --update-baseline)'); return; }
       check(b.rateScenario === r.scenario && b.Tstar === r.Tstar && b.digest === r.digest, tag(`${key}: same plan as the baseline`),
         `baseline T* ${b.Tstar} digest ${b.digest} (${b.rateScenario}), now T* ${r.Tstar} digest ${r.digest} (${r.scenario})`);

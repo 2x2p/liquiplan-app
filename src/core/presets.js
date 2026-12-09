@@ -94,25 +94,25 @@
       s.need = 1500; s.needStart = '2027-02-01'; s.needIdx = 2.5; s.buffer = 2500;
       s.tax.on = false; s.bankCap = {on: true, cap: 25000};
       s.banks = [
-        {id:'demo-home',name:'Home Bank'},
+        {id:'demo-home',name:'Hausbank'},
         {id:'demo-a',name:'Bank A',cap:15000},
         {id:'demo-b',name:'Bank B',cap:40000},
         {id:'demo-c',name:'Bank C'},
         {id:'demo-d',name:'Bank D',cap:10000}
       ];
       s.products = [
-        ['demo-a',3,2.50,1000,10000,'simple'],['demo-a',6,2.75,1000,15000,'simple'],
-        ['demo-b',12,3.10,1000,20000,'simple'],['demo-b',24,3.35,2000,30000,'annual'],['demo-b',36,3.50,2000,30000,'compound'],
-        ['demo-c',9,2.90,500,15000,'simple'],['demo-c',18,3.20,1000,25000,'annual'],
-        ['demo-d',6,2.85,1000,10000,'simple'],['demo-d',12,3.25,1000,10000,'simple']
-      ].map(function(a,i){return {id:'demo-p'+(i+1),bankId:a[0],label:a[1]+' M',term:a[1],rate:a[2],min:a[3],max:a[4],conv:a[5],on:true};});
+        ['demo-a',3,2.50,1000,10000,'simple','Start'],['demo-a',6,2.75,1000,15000,'simple','Flex'],
+        ['demo-b',12,3.10,1000,20000,'simple','Klassik'],['demo-b',24,3.35,2000,30000,'annual','Plus'],['demo-b',36,3.50,2000,30000,'compound','Premium'],
+        ['demo-c',9,2.90,500,15000,'simple','Online'],['demo-c',18,3.20,1000,25000,'annual','Kombi'],
+        ['demo-d',6,2.85,1000,10000,'simple','Aktion'],['demo-d',12,3.25,1000,10000,'simple','Treue']
+      ].map(function(a,i){return {id:'demo-p'+(i+1),bankId:a[0],label:a[6],term:a[1],rate:a[2],min:a[3],max:a[4],conv:a[5],on:true};});
       s.existing = [
-        {id:'demo-e1',bankId:'demo-a',label:'Deposit 1',type:'festgeld',amount:12000,rate:2.2,maturity:'2027-04-15'},
-        {id:'demo-e2',bankId:'demo-b',label:'Deposit 2',type:'festgeld',amount:18000,rate:2.8,maturity:'2027-10-15'},
-        {id:'demo-e3',bankId:'demo-c',label:'Deposit 3',type:'festgeld',amount:10000,rate:2.6,maturity:'2028-03-15'}
+        {id:'demo-e1',bankId:'demo-a',label:'Festgeld 1',type:'festgeld',amount:12000,rate:2.2,maturity:'2027-04-15'},
+        {id:'demo-e2',bankId:'demo-b',label:'Festgeld 2',type:'festgeld',amount:18000,rate:2.8,maturity:'2027-10-15'},
+        {id:'demo-e3',bankId:'demo-c',label:'Festgeld 3',type:'festgeld',amount:10000,rate:2.6,maturity:'2028-03-15'}
       ];
-      s.streams = [{id:'demo-s1',name:'Other income',kind:'income',amount:200,freq:'m',start:'2027-02-01',end:'',idx:0}];
-      s.oneoffs = [{id:'demo-o1',date:'2028-06-15',amount:-3000,label:'Planned expense'}];
+      s.streams = [{id:'demo-s1',name:'Nebeneinkünfte',kind:'income',amount:200,freq:'m',start:'2027-02-01',end:'',idx:0}];
+      s.oneoffs = [{id:'demo-o1',date:'2028-06-15',amount:-3000,label:'Geplante Ausgabe'}];
       s.rateEvents = [{id:'demo-r1',date:'2027-06-01',change:0.25},{id:'demo-r2',date:'2028-06-01',change:-0.25}];
       s.rateScenario = 'events';
       LP.core.syncBanks(s); return s;
