@@ -23,15 +23,20 @@
     if (LP.wizardJson.is(obj)) { if (!Array.isArray(obj.input.offers) && !('liquidity' in obj.input)) throw new Error(t('bim_wrongSpec')); obj = LP.wizardJson.read(obj); }
     else if (obj && obj.state && typeof obj.state === 'object') obj = obj.state;
     if (!obj || typeof obj !== 'object' || !Array.isArray(obj.products)) throw new Error('products');
-    var keepLang = A.lang, done = A.state.wizDone; A.state = A.normalize(JSON.parse(JSON.stringify(obj))); A.state.lang = keepLang; A.state.wizDone = done; if (LP.presetIds.indexOf(A.state.presetId) >= 0) A.state.presetId = 'custom';
-    A.save(); A.renderStatic(); A.renderSide(); A.wizard.render(); A.markStale(); // imported inputs wait for "Optimieren" like any other change
+    var next = A.normalize(JSON.parse(JSON.stringify(obj))); next.lang = A.lang; next.wizDone = A.state.wizDone;
+    commit(next);
   }
   A.applyState = applyState;
   // Partial imports are validated against a copy of the current state before it is replaced.
-  function applyPartial(next) {
+  function applyPartial(next) { commit(next); }
+  // An import replaces the state only if the new state also renders; otherwise the previous state comes back and nothing is saved.
+  function commit(next) {
+    var prev = A.state;
+    if (LP.presetIds.indexOf(next.presetId) >= 0) next.presetId = 'custom';
     A.state = next;
-    if (LP.presetIds.indexOf(A.state.presetId) >= 0) A.state.presetId = 'custom';
-    A.save(); A.renderStatic(); A.renderSide(); A.wizard.render(); A.markStale();
+    try { A.renderStatic(); A.renderSide(); A.wizard.render(); }
+    catch (e) { A.state = prev; A.renderStatic(); A.renderSide(); A.wizard.render(); throw e; }
+    A.save(); A.markStale(); // imported inputs wait for "Optimieren" like any other change
   }
   function exportBanks(id) {
     var b = A.state.banks.find(function (q) { return q.id === id; });
