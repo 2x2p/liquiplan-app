@@ -111,8 +111,8 @@
       }, function (r) { return r.date ? A.dateStr(C.parseISO(r.date)) + ' · ' + (r.change > 0 ? '+' : '') + r.change + ' Pp' : ''; }, t('w_addEvent')));
     },
     function (s, b) { // 4 banks and products (before holdings)
-      b.appendChild(q('', t('f_capOn'), yesNo(!!s.bankCap.on, function (v) { change(function (st) { st.bankCap.on = v; }, true); }, 'wBankCapOn')));
-      if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true, noNeg: true, bad: 'bim_badLimit', ph: t('bim_uncapped')}, function (v) { change(function (st) { st.bankCap.cap = v; }, true); })));
+      b.appendChild(q('', t('f_capOn'), yesNo(!!s.bankCap.on, function (v) { change(function (st) { st.bankCap.on = v; }, true); $('wBankCapOn-' + (v ? 'yes' : 'no')).focus({ preventScroll: true }); }, 'wBankCapOn'))); // redraws: shows or hides the field
+      if (s.bankCap.on) b.appendChild(q('', t('f_cap'), A.numField({id: 'wBankCap', value: s.bankCap.cap, blank: s.bankCap.cap == null, empty: null, min: 0, eur: true, noNeg: true, bad: 'bim_badLimit', ph: t('bim_uncapped')}, function (v) { change(function (st) { st.bankCap.cap = v; }); A.refreshBankTitles(); }))); // no redraw: the focus stays
       // Preserve parked offers from the legacy wizard; restoration is explicit. An offer whose id is taken gets a new one: none is lost.
       if ((s.stash.offers || []).length) b.appendChild(el('button', {class: 'btn sm', type: 'button', text: t('bim_restoreOffers'), onclick: function () { change(function (st) {
         var ids = Object.create(null); st.products.concat(st.stash.offers).forEach(function (p) { if (p.id != null) ids[p.id] = (ids[p.id] || 0) + 1; });

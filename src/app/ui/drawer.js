@@ -47,6 +47,9 @@
   A.productName = function (p) { return LP.views.depName(p.bank, p.label) + ' · ' + p.term + ' ' + t('months_short') + ' · ' + A.pct(+p.rate); };
   // without a named bank a holding cannot be assigned to one: say where banks are added (holdings in the panel and the wizard)
   A.noBankHint = function () { return A.state.banks.some(function (b) { return b.name; }) ? null : el('p', { class: 'small muted', text: t('bim_noBankYet', { ch: t('bim_banksProducts') }) }); };
+  // the bank titles show the global limit a bank falls back to: a change of the global limit updates them in place
+  var shown = {};
+  A.refreshBankTitles = function () { Object.keys(shown).forEach(function (h) { if (shown[h].root.isConnected) shown[h].refresh(); }); };
   A.bankEditor = function (host, apply) {
     var s = A.state, root = el('div', { class: 'bim-editor', id: host + '-bank-editor' });
     var folds = A.bankFolds || (A.bankFolds = {}), opened = folds[host] || (folds[host] = Object.create(null)), titles = [];
@@ -75,10 +78,9 @@
     }
     // A title changes only where its text does, a moment later, and in its own text node: WebKit drops a click or a tap on
     // an element whose text is replaced while the click is handled (the value is stored on the blur that the click causes).
-    function update(o, k, v) {
-      apply(function () { o[k] = v; }, false); A.refreshNames();
-      setTimeout(function () { titles.forEach(function (x) { var s = x.text(), n = x.span.firstChild; if (x.span.textContent === s) return; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = s; else x.span.textContent = s; }); }, 0);
-    }
+    function refresh() { setTimeout(function () { titles.forEach(function (x) { var s = x.text(), n = x.span.firstChild; if (x.span.textContent === s) return; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = s; else x.span.textContent = s; }); }, 0); }
+    function update(o, k, v) { apply(function () { o[k] = v; }, false); A.refreshNames(); refresh(); }
+    shown[host] = { root: root, refresh: refresh }; // the global limit fields refresh the titles too (A.refreshBankTitles)
     function key(node, k) { (node.tagName === 'BUTTON' ? node : node.querySelector('input, select')).setAttribute('data-bim-k', k); return node; } // a stable name for the focus
     function fold(k, text, children) {
       var span = el('span', { text: text() });
@@ -236,8 +238,8 @@
       check(A.term('abg', t('f_taxOn')), s.tax.on, function (v) { touch(function (st) { st.tax.on = v; }); }, 'in-taxon'),
       el('div', { class: 'f2' }, field({ id: 'in-church', label: t('f_church'), type: 'select', value: s.tax.church, options: [[0, t('ch0')], [8, t('ch8')], [9, t('ch9')]], set: function (v) { touch(function (st) { st.tax.church = +v; }); } }),
         field({ id: 'in-allow', label: A.term('spb', t('f_allow')), type: 'select', value: s.tax.allowance, options: [[1000, '1.000'], [2000, '2.000'], [0, '0']], set: function (v) { touch(function (st) { st.tax.allowance = +v; }); } })),
-      check(A.term('esi', t('f_capOn')), s.bankCap.on, function (v) { touch(function (st) { st.bankCap.on = v; }, true); }, 'in-capon'),
-      (function (f) { f.lastChild.placeholder = t('bim_uncapped'); return f; })(field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { touch(function (st) { st.bankCap.cap = v; }, true); } })) // an empty field is no limit: say so
+      check(A.term('esi', t('f_capOn')), s.bankCap.on, function (v) { touch(function (st) { st.bankCap.on = v; }); A.refreshBankTitles(); }, 'in-capon'), // no redraw: the focus stays
+      (function (f) { f.lastChild.placeholder = t('bim_uncapped'); return f; })(field({ id: 'in-cap', label: t('f_cap'), value: s.bankCap.cap, min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { touch(function (st) { st.bankCap.cap = v; }); A.refreshBankTitles(); } })) // an empty field is no limit: say so
     ]));
     body.appendChild(group('solver', t('grp_solver'), isOpen('solver', false), [
       check(A.term('maxdep', t('f_maxOn')), s.trancheCap.on, function (v) { touch(function (st) { st.trancheCap.on = v; }); }, 'in-maxon'),
