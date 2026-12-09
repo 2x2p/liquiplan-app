@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { bankUiSmoke } from './check-bank-ui.mjs';
+import { bankEditorSmoke } from './check-bank-editor.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'index.html');
@@ -141,6 +142,8 @@ async function inBrowser(name) {
 
     section(tag('Bank input model UI'));
     for (const r of await page.evaluate(bankUiSmoke)) check(r.ok, tag(r.name));
+    section(tag('Bank editor'));
+    for (const r of await page.evaluate(bankEditorSmoke)) check(r.ok, tag(r.name));
 
     // ----- handbook: every chapter, both languages -----
     section(tag('Handbook'));
