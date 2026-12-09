@@ -7,7 +7,7 @@
   function field(o) { // {label(html), type (default: a number), value, set(v), min, max, eur (an amount), options:[[v,label]], id}
     var id = o.id || ('f' + (++uid)), inp;
     if (o.type === 'select') {
-      inp = el('select', { id: id, 'data-names': o.names }); // names: 'bank' when the options are banks (see A.refreshNames)
+      inp = el('select', { id: id, 'data-names': o.names }); // names: 'bank' or 'product' when the options are those (see A.refreshNames)
       o.options.forEach(function (op) { inp.appendChild(el('option', { value: op[0], text: op[1] })); });
       inp.value = String(o.value);
     } else if (!o.type || o.type === 'number') inp = A.numField({ id: id, value: o.value, min: o.min, max: o.max, eur: o.eur, blank: o.value == null, empty: Object.prototype.hasOwnProperty.call(o, 'empty') ? o.empty : 0 }, o.set);
@@ -35,12 +35,15 @@
   A.bankOptions = function () {
     return A.state.banks.slice().sort(function (a, b) { return a.name.localeCompare(b.name, A.lang); }).map(function (b) { return [b.id, b.name || t('bim_unassigned')]; });
   };
-  // the names in the selects outside a redraw (holdings, overnight account, pins) follow a rename made in the bank editor
+  // the names in the selects outside a redraw (holdings, overnight account, pins) follow an edit made in the bank editor
   A.refreshNames = function () {
     var s = A.state, banks = Object.create(null);
     s.banks.forEach(function (b) { banks[b.id] = b; });
     document.querySelectorAll('select[data-names="bank"] option').forEach(function (o) { var b = banks[o.value]; if (b) o.textContent = b.name || t('bim_unassigned'); });
+    document.querySelectorAll('select[data-names="product"] option').forEach(function (o) { var p = s.products.filter(function (q) { return q.id === o.value; })[0]; if (p) o.textContent = A.productName(p); });
   };
+  // a product in a list: its deposit name ("bank · product name", see LP.views.depName), its term and its rate
+  A.productName = function (p) { return LP.views.depName(p.bank, p.label) + ' · ' + p.term + ' ' + t('months_short') + ' · ' + A.pct(+p.rate); };
   A.bankEditor = function (host, apply) {
     var s = A.state, root = el('div', { class: 'bim-editor', id: host + '-bank-editor' });
     var folds = A.bankFolds || (A.bankFolds = {}), opened = folds[host] || (folds[host] = Object.create(null)), titles = [];
@@ -206,12 +209,12 @@
     body.appendChild(group('one', t('grp_one'), isOpen('one', false), [el('div', { class: 'rows' }, ooRows),
       el('button', { class: 'btn sm', type: 'button', text: t('add'), onclick: function () { touch(function (st) { var d = C.parseISO(st.startDate); st.oneoffs.push({ id: 'o' + Date.now().toString(36), date: C.iso(d.y + 2, d.m, 15), amount: -5000, label: t('newOne') }); }, true); } })]));
     // pins
-    var prodOpts = s.products.map(function (p) { return [p.id, p.term + ' ' + t('months_short') + ' · ' + (p.bank || '') + ' · ' + A.pct(+p.rate)]; });
+    var prodOpts = s.products.map(function (p) { return [p.id, A.productName(p)]; });
     var pinRows = s.pins.map(function (pn, i) {
       var nid = 'n' + i + '-';
       return el('div', { class: 'rowcard' },
         el('div', { class: 'rowcard-head' }, el('span', { text: t('newPin') + ' ' + (i + 1) }), el('span', null, dup('pins', i), el('button', { class: 'btn sm ghost', type: 'button', text: t('remove'), onclick: function () { touch(function (st) { st.pins.splice(i, 1); }, true); } }))),
-        field({ id: nid + 'prod', label: t('f_prod'), type: 'select', value: pn.productId, options: prodOpts, set: function (v) { touch(function () { pn.productId = v; }); } }),
+        field({ id: nid + 'prod', label: t('f_prod'), type: 'select', value: pn.productId, options: prodOpts, names: 'product', set: function (v) { touch(function () { pn.productId = v; }); } }),
         field({ id: nid + 'month', label: t('f_month'), type: 'month', value: String(pn.month || '').slice(0, 7), set: function (v) { if (C.parseISO(v)) touch(function () { pn.month = v; }); } }),
         field({ id: nid + 'amt', label: t('f_amount'), value: pn.amount, min: 0, eur: true, set: function (v) { touch(function () { pn.amount = v; }); } }));
     });
