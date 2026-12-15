@@ -4,7 +4,14 @@
   var LP = window.LP, A = LP.app, V = LP.views, C = LP.core, $ = A.$, el = A.el, t = A.t, esc = A.esc;
   var chart = V.chart, axisStyle = V.axisStyle, tipStyle = V.tipStyle, sw = V.sw; // shared.js
 
+  function missingScenarios() {
+    return C.scenariosFor(A.state).filter(function (sc) { var r = A.view && A.view.scen[sc]; return sc !== A.state.rateScenario && (!r || r.fail || r.aborted); });
+  }
+  function syncCompareButton() {
+    $('btnCompareRates').disabled = !A.view || A.stale || A.busy || !missingScenarios().length;
+  }
   function renderScen() {
+    syncCompareButton();
     var v = A.view, leg = $('scenLegend'), tb = $('scenTable'); leg.innerHTML = ''; tb.innerHTML = '';
     var cols = [['leg_opt', '--c-opt'], ['leg_tg', '--c-tg'], ['leg_naive', '--c-naive']];
     cols.forEach(function (c) { leg.appendChild(el('span', { html: '<i style="background:' + A.css(c[1]) + '"></i>' + esc(t(c[0])) })); });
@@ -18,9 +25,9 @@
     C.scenariosFor(A.state).forEach(function (sc) {
       var r = v.scen[sc], name = t('sc_' + sc) + (sc === A.state.rateScenario ? ' ●' : '');
       names.push(t('sc_' + sc));
-      if (!r) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l muted', text: t('sc_run') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
-      if (r.aborted) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l muted', text: t('sc_abort') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
-      if (r.fail) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l', text: t('sc_fail') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
+      if (!r) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l muted', text: t(V.RS.phase === 'scen' && V.RS.open && A.busy && A.activeRateScenario === sc ? 'sc_run' : 'sc_notCalculated') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
+      if (r.aborted) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l muted', text: t('sc_notCalculated') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
+      if (r.fail) { body.appendChild(el('tr', null, el('td', { text: name }), el('td', { colspan: 6, class: 'l', text: t(r.workerRequired ? 'sc_workerRequired' : r.error ? 'sc_error' : 'sc_fail') }))); d[0].push(null); d[1].push(null); d[2].push(null); return; }
       d[0].push(r.T + 1); d[1].push(r.Ttg + 1); d[2].push(r.Tnv + 1);
       var sg = function (n) { return (n > 0 ? '+' : '') + n + ' M'; };
       body.appendChild(el('tr', null, el('td', { text: name }), el('td', { text: mm(r.T, r.H) + (r.T >= 0 ? ' (' + A.monthLabel(P.months[Math.min(P.H - 1, r.T)]) + ')' : '') }), el('td', { text: mm(r.Ttg, r.H) }), el('td', { text: mm(r.Tnv, r.H) }),
@@ -39,4 +46,6 @@
   }
 
   V.renderScen = renderScen;
+  V.missingScenarios = missingScenarios; V.syncCompareButton = syncCompareButton;
+  $('btnCompareRates').onclick = function () { A.compareRemainingRates(); };
 })();

@@ -13,7 +13,7 @@
   }
   A.hasData = hasData;
 
-  function mLabel(P, tt, long) { return tt < 0 ? t('start') : A.monthLabel(P.months[Math.min(P.H - 1, tt)], long); }
+  function mLabel(P, tt, long) { return tt < 0 ? t('start') : A.monthLabel(P.months[Math.floor(Math.min(P.H - 1, tt))], long); }
   function bucketOf(term) { return term <= 6 ? 'f1' : term <= 12 ? 'f2' : term <= 36 ? 'f3' : 'f4'; }
   var SERIES = [['giro', 'seriesGiro', '--c-giro'], ['tg', 'seriesTG', '--c-tg'], ['f1', 'seriesF1', '--c-f1'], ['f2', 'seriesF2', '--c-f2'], ['f3', 'seriesF3', '--c-f3'], ['f4', 'seriesF4', '--c-f4'], ['ex', 'seriesEx', '--c-ex']];
   function chart(id) {
@@ -28,7 +28,7 @@
   function compact(v) { return Math.abs(v) >= 10000 ? A.n0(v / 1000) + ' Tsd.' : A.n0(v); }
   function sw(color) { return '<span style="display:inline-block;width:12px;height:0;border-top:2px solid ' + color + ';border-radius:1px;margin-right:7px;vertical-align:middle"></span>'; } // tooltip key: a short stroke, not a box
 
-  function solverNote(res) { return res.solver && res.solver !== 'HiGHS' ? '<br>' + esc(t('k_fallback')) : ''; } // the LP solver decides which plan is found
+  function solverNote(res) { return res.solver && !/^FIFORev(?:\s|$)/.test(res.solver) && res.solver !== 'HiGHS' ? '<br>' + esc(t('k_fallback')) : ''; } // the LP solver decides which plan is found
   function gridNote(res) { var g = 0; (res.notes || []).forEach(function (n) { if (n.indexOf('grid_') === 0) g = +n.slice(5); }); return g > 1 ? '<br>' + esc(t('k_grid', { n: g })) : ''; }
 
   // The name of a deposit, the same in every view and both spreadsheets: "<bank> · <product name>";

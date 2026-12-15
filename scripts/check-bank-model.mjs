@@ -14,6 +14,16 @@ const load = dir => {
 const LP = load(root), C = LP.core, M = LP.model, S = LP.sim;
 const plain = x => JSON.parse(JSON.stringify(x));
 const copy = plain;
+// Additional output metadata from FRE is allowed, but every legacy field must still match.
+const legacyView=(value,old)=>old!==null&&typeof old==='object'?(Array.isArray(old)?value.map((x,i)=>legacyView(x,old[i])):Object.fromEntries(Object.keys(old).map(k=>[k,legacyView(value[k],old[k])]))):value;
+// Legacy calculations can differ in floating-point operation order after the shared payout refactor.
+// Compare every numeric coefficient and value to an absolute tolerance of 1e-7 (far below one cent).
+function assertNear(a,b,label){
+  if(typeof a==='number'&&typeof b==='number'){assert.ok(Math.abs(a-b)<=1e-7,label+': '+a+' != '+b);return;}
+  if(a&&b&&typeof a==='object'&&typeof b==='object'){assert.deepEqual(Object.keys(a),Object.keys(b),label+' keys');for(const k of Object.keys(a))assertNear(a[k],b[k],label+'.'+k);return;}
+  assert.deepEqual(a,b,label);
+}
+function assertLegacySim(old,next,label){const a=plain(old),b=plain(next);assertNear(a,legacyView(b,a),label);}
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('ok  ' + name); }
 const state = () => ({startDate:'2027-01-01', horizon:12, giro:200000, tg:0, tgRate:0, need:0, needIdx:0, lead:0, denom:100, buffer:0,
@@ -85,7 +95,7 @@ if(process.argv[2]) test('legacy presets: original and new model rows, columns a
   for(const id of ['g','ruhestand','zinsfalle']) for(const on of [false,true]){
     const s=LP.presets[id](); s.bankCap={on,cap:100000}; const p0=old.core.prepare(copy(s)); C.syncBanks(s); const p1=C.prepare(s);
     const a=old.model.buildModel(p0,11,{obj:'wealth',integer:true,allowBeyond:true}), b=M.buildModel(p1,11,{obj:'wealth',integer:true,allowBeyond:true});
-    assert.deepEqual(plain(a.rows),plain(b.rows),id+' rows '+on); assert.deepEqual(plain(a.cols),plain(b.cols),id+' cols '+on); assert.deepEqual(plain(old.sim.run(p0,[])),plain(S.run(p1,[])),id+' cash '+on);
+    assertNear(plain(a.rows),plain(b.rows),id+' rows '+on); assertNear(plain(a.cols),plain(b.cols),id+' cols '+on); assertLegacySim(old.sim.run(p0,[]),S.run(p1,[]),id+' cash '+on);
   }
 });
 if(process.argv[2]) test('legacy original inputs: model and both baseline simulators agree across scenarios, with and without global caps',()=>{
@@ -96,10 +106,10 @@ if(process.argv[2]) test('legacy original inputs: model and both baseline simula
     const T=Math.min(p0.H-1,36), opts={obj:'wealth',integer:true,allowBeyond:true};
     for(const nativeSemi of [false,true]){
       const a=old.model.buildModel(p0,T,{...opts,nativeSemi}),b=M.buildModel(p1,T,{...opts,nativeSemi});
-      assert.deepEqual(plain(a.rows),plain(b.rows),id+' '+scenario+' rows '+on);
-      assert.deepEqual(plain(a.cols),plain(b.cols),id+' '+scenario+' cols '+on);
+      assertNear(plain(a.rows),plain(b.rows),id+' '+scenario+' rows '+on);
+      assertNear(plain(a.cols),plain(b.cols),id+' '+scenario+' cols '+on);
     }
-    for(const fn of ['allTagesgeld','naive']) assert.deepEqual(plain(old.sim[fn](p0)),plain(S[fn](p1)),id+' '+scenario+' '+fn+' '+on);
+    for(const fn of ['allTagesgeld','naive']) assertLegacySim(old.sim[fn](p0),S[fn](p1),id+' '+scenario+' '+fn+' '+on);
   }
 });
 test('demo uses stable fictional banks, multiple products, and both cap paths',()=>{

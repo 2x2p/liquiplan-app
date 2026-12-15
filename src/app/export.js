@@ -29,7 +29,7 @@
   // ---------- "HTML herunterladen": the page itself with the current state embedded ----------
   A.buildHtml = function () {
     var payload = JSON.stringify({ docId: 'd' + Date.now().toString(36), savedAt: new Date().toISOString(), state: A.state }).replace(/</g, '\\u003c');
-    var close = '</' + 'script>', parts = ['src-core', 'src-solver', 'src-app'].map(function (id) { return '<script id="' + id + '">' + $(id).textContent + close; });
+    var close = '</' + 'script>', parts = ['src-core', 'src-presets', 'src-solver', 'src-fiforev', 'src-app'].map(function (id) { return '<script id="' + id + '">' + $(id).textContent + close; });
     return '<!DOCTYPE html>\n<html lang="' + A.lang + '">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + TITLE + '</title>\n' +
       '<script id="src-theme">' + $('src-theme').textContent + close + '\n<style id="css">' + $('css').textContent + '</style>\n<script src="' + A.CDN.echarts + '" async onload="window.__echartsReady&&window.__echartsReady()">' + close + '\n</head>\n<body>\n<div id="app">' + A.skeleton + '</div>\n' +
       '<script id="embedded-state" type="application/json">' + payload + close + '\n' + parts.join('\n') + '\n</body>\n</html>\n';
@@ -49,6 +49,7 @@
   }
   A.exportXlsx = async function () {
     if (!A.view) { A.toast(t('v_hint'), true); return; }
+    if(A.ladXlsxBlock()==='fre_xlsxPending'){A.toast(t('fre_xlsxPending'),true);return;}
     A.toast(t('xl_building'));
     try { await A.xlsxLibs(); } catch (e) { A.toast(t('libFail', { l: e.message }), true); return; }
     try {

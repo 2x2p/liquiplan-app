@@ -493,7 +493,7 @@
     var b = $('btnReplay'); if (!b) return;
     var need = !A.view || !!A.stale, lab = b.querySelector('span'), key = S.on ? 'analysis' : 'rp_btn', name = S.on ? t('analysis') : t(need ? 'rp_btnRun' : 'rp_btn');
     lab.setAttribute('data-i18n', key); lab.textContent = t(key);
-    b.disabled = !S.on && !hasData(A.state); // same condition as "Optimieren"
+    b.disabled = !S.on && (!hasData(A.state)||A.view?.engine==='fifo'); // same condition as "Optimieren"
     if (S.on) b.removeAttribute('title'); else b.title = name;
     b.setAttribute('aria-label', name);
     var others = [$('btnReplayM')].concat(Array.prototype.slice.call(document.querySelectorAll('.rp-link')));
@@ -519,7 +519,7 @@
   }
   function open() {
     if (S.on) { go(0); return; }
-    if (!hasData(A.state)) return;
+    if (!hasData(A.state)||A.view?.engine==='fifo') return;
     if (A.view && !A.stale && !A.busy) { show(); return; }
     A.run(); S.want = A.runId; // optimise first; runDone opens the page once the whole run has finished
   }

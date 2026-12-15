@@ -131,7 +131,11 @@
           q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i, names: 'bank' })),
           q('08a', t('q08a'), txtIn(r.maturity, function (v) { change(function () { r.maturity = v; }); }, { type: 'date', id: 'wq08a' + i })),
           q('08b', t('q08b'), numIn(r.amount, function (v) { change(function () { r.amount = v; }); }, { id: 'wq08b' + i, min: 0, eur: true, ph: '10.000' })),
-          q('08c', t('q08c'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq08c' + i, min: 0, step: 1, ph: '3' }), t('w_procTip'))];
+          q('08c', t('q08c'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq08c' + i, min: 0, step: 1, ph: '3' }), t('w_procTip')),
+          q('',t('f_rate'),numIn(r.rate,function(v){change(function(){r.rate=v;});},{min:0,id:'wfreRate'+i})),
+          q('',t('fre_opening'),txtIn(r.startDate||'',function(v){change(function(){r.startDate=v;});},{type:'date',id:'wfreStart'+i})),
+          q('',t('fre_payout'),A.numField({id:'wfrePayout'+i,value:r.maturityValue,blank:r.maturityValue==null,empty:null,min:0,eur:true},function(v){change(function(){if(v==null)delete r.maturityValue;else r.maturityValue=v;});})),
+          q('',t('f_conv'),selIn(r.conv||'simple',['simple','annual','compound','quarterly'].map(function(v){return [v,t('conv_'+v)];}),function(v){change(function(){r.conv=v;});},{id:'wfreConv'+i}))];
       }, function (r) { return r.label; }, t('w_addDep')));
     },
     function (s, b) { // 5 recurring cash flows

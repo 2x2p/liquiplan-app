@@ -22,7 +22,7 @@
     var n = 0;
     M.meta.cands.forEach(function (c) {
       if (!(x[c.col] > 0.5)) return;
-      var m = c.t + P.products[c.k].term;
+      var m = c.t + P.products[c.k].term + ((P.products[c.k].releaseOffsets||[])[c.t]||0);
       for (var i = 0; i <= P.lead; i++) if (m + i <= T) for (var k = 0; k < P.products.length; k++) if (!cand[(m + i) + '_' + k]) { cand[(m + i) + '_' + k] = 1; n++; }
     });
     return n;

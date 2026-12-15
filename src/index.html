@@ -73,12 +73,13 @@
 <!--# The inputs a downloaded copy was saved with. Empty in the published app. -->
 <script id="embedded-state" type="application/json">{"docId":"lp20261114b","savedAt":null,"state":null}</script>
 <!--# The script blocks below are a functional split, not only a visual one: the solver worker is started from the -->
-<!--# text of src-core + src-solver, and "HTML herunterladen" writes all three blocks back out. Every file is an IIFE -->
+<!--# Each worker loads src-core plus its own solver block. HTML export preserves all blocks. Every file is an IIFE -->
 <!--# that hangs its API on the global LP, so the order inside a block is the load order. -->
 <!--# src-core: runs on the main thread and in the worker. -->
 <script id="src-core"><!-- @include core/core.js -->
 
-<!-- @include core/presets.js -->
+</script>
+<script id="src-presets"><!-- @include core/presets.js -->
 </script>
 <!--# src-solver: runs in the worker (and on the main thread only as the fallback when workers are unavailable). -->
 <script id="src-solver"><!-- @include solver/model.js -->
@@ -92,6 +93,9 @@
 <!-- @include solver/optimize.js -->
 
 <!-- @include solver/workerglue.js -->
+</script>
+<script id="src-fiforev"><!-- @include solver/fiforev.js -->
+<!-- @include solver/fiforev-adapter.js -->
 </script>
 <!--# src-app: runs on the main thread only. -->
 <script id="src-app"><!-- @include app/sim.js -->
@@ -147,6 +151,8 @@
 <!-- @include app/views/replay.js -->
 
 <!-- @include app/views/pipeline.js -->
+<!-- @include app/views/fiforev-result.js -->
+<!-- @include app/views/fiforev-comparison.js -->
 
 <!-- @include app/xlsx.js -->
 

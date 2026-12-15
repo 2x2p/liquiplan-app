@@ -27,17 +27,19 @@
     for (i = p.a; i <= p.b; i++) { sums.in += P.inflow[i]; sums.int += sim.intTG[i]; sums.mat += sim.trCash[i]; sums.need += P.need[i] + P.extraNeed[i]; sums.out += P.recOut[i] + P.oneOut[i]; sums.place += sim.place[i]; sums.tax += sim.tax[i]; }
     // a row stays whenever it carries money somewhere in the horizon, so switching periods never reshuffles the chart
     for (i = 0; i < P.H; i++) { any.in += Math.abs(P.inflow[i]); any.int += sim.intTG[i]; any.mat += sim.trCash[i]; any.need += P.need[i] + P.extraNeed[i]; any.out += P.recOut[i] + P.oneOut[i]; any.place += sim.place[i]; any.tax += sim.tax[i]; }
+    if(sim.fifo){sums.in=sums.need=sums.out=any.in=any.need=any.out=0;sums.transit=any.transit=0;for(i=0;i<P.H;i++){any.in+=Math.abs(sim.actualIn[i]);any.need+=sim.paidNeed[i];any.out+=sim.paidOut[i];any.transit+=Math.abs(sim.transitChange[i]);if(i>=p.a&&i<=p.b){sums.in+=sim.actualIn[i];sums.need+=sim.paidNeed[i];sums.out+=sim.paidOut[i];sums.transit+=sim.transitChange[i];}}}
     var steps = [['wf_open', open, 'tot', 1], ['wf_in', sums.in, '', any.in], ['wf_int', sums.int, '', any.int], ['wf_mat', sums.mat, '', any.mat], ['wf_need', -sums.need, '', any.need],
-      ['wf_out', -sums.out, '', any.out], ['wf_place', -sums.place, '', any.place], ['wf_tax', -sums.tax, '', any.tax], ['wf_close', close, 'tot', 1]].filter(function (s) { return s[3] > 0.005; });
+      ['wf_out', -sums.out, '', any.out], ['wf_place', -sums.place, '', any.place], ['wf_tax', -sums.tax, '', any.tax], ['fre_transitChange', sums.transit||0, '', any.transit||0], ['wf_close', close, 'tot', 1]].filter(function (s) { return s[3] > 0.005; });
     var rows = [], run = 0;
     steps.forEach(function (s) {
-      var r = { name: t(s[0]), raw: s[1], zero: Math.abs(s[1]) <= 0.005 };
+      var r = { name: s[0]==='fre_transitChange'?(A.lang==='de'?'Änderung Transit / ausstehend':'Change in transit / pending'):t(s[0]), raw: s[1], zero: Math.abs(s[1]) <= 0.005 };
       if (s[2] === 'tot') { r.kind = 'tot'; r.lo = Math.min(0, s[1]); r.hi = Math.max(0, s[1]); run = s[1]; }
       else { r.kind = s[1] >= 0 ? 'up' : 'down'; r.lo = Math.min(run, run + s[1]); r.hi = Math.max(run, run + s[1]); run += s[1]; }
       r.end = run; rows.push(r);
     });
     var d = close - open;
     $('wfSum').innerHTML = '<strong>' + esc(p.label) + '</strong> · ' + esc(t('wf_open')) + ' ' + esc(A.eur(open)) + ' → ' + esc(t('wf_close')) + ' <strong>' + esc(A.eur(close)) + '</strong> · ' + esc(t('wf_change')) + ' ' + esc((d < 0 ? '−' : '+') + A.eur(Math.abs(d)));
+    if(sim.fifo){var unpaid=sim.unpaid.slice(p.a,p.b+1).reduce(function(a,b){return a+b;},0);$('wfSum').appendChild(document.createTextNode(' · '+(A.lang==='de'?'Ungedeckte Zahlungen: ':'Unpaid obligations: ')+A.eur2(unpaid)));}
     var host = $('chartWf'), hNew = Math.max(260, rows.length * 40 + 40) + 'px';
     if (host.style.height !== hNew) { host.style.height = hNew; if (charts.chartWf) charts.chartWf.resize(); }
     var ch = chart('chartWf'); if (!ch) return;

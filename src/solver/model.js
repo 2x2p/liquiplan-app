@@ -18,6 +18,10 @@
     if (conv === 'annual') {
       for (j = 1; 12 * j < L; j++) ev.push({ dt: 12 * j, cash: r, tax: r, fin: false });
       ev.push({ dt: L, cash: 1 + r * f / 12, tax: r * f / 12, fin: true });
+    } else if (conv === 'quarterly') {
+      var q=Math.floor((L-1)/3), rem=L-3*q;
+      for(j=1;j<=q;j++)ev.push({dt:3*j,cash:0,tax:r/4*powi(1+r/4,j-1),fin:false});
+      var gq=powi(1+r/4,q);ev.push({dt:L,cash:gq*(1+r*rem/12),tax:gq*r*rem/12,fin:true});
     } else if (conv === 'compound') {
       for (j = 1; 12 * j < L; j++) ev.push({ dt: 12 * j, cash: 0, tax: r * powi(1 + r, j - 1), fin: false });
       var g = powi(1 + r, n);
@@ -31,6 +35,7 @@
   function unitAccrued(conv, r, e) {
     var n = Math.floor((e - 1) / 12), f = e - 12 * n;
     if (conv === 'annual') return 1 + r * f / 12;
+    if (conv === 'quarterly') { var q=Math.floor(e/3); return powi(1+r/4,q)*(1+r*(e-3*q)/12); }
     if (conv === 'compound') return powi(1 + r, n) * (1 + r * f / 12);
     return 1 + r * e / 12;
   }
@@ -63,21 +68,21 @@
     var Fopen = 0, bankIdx = Object.create(null), banks = [], Fbank = [];
     function bankOf(name) { if (!(name in bankIdx)) { bankIdx[name] = banks.length; banks.push(name); Fbank.push(new Float64Array(T + 1)); } return bankIdx[name]; }
     P.existing.forEach(function (x) {
-      var b = bankOf(x.bank);
-      for (var tt = 0; tt <= T && tt < x.t; tt++) Fbank[b][tt] += x.amount;
-      if (x.t <= T) { var it = x.amount * x.rate * x.t / 12; Fcash[x.t] += x.amount + it; Fmat[x.t] += x.amount + it; Fint[x.t] += it; }
-      else Fopen += x.amount * (1 + x.rate * (T + 1) / 12);
+      var fixedKeys=[x.bank];if(P.groupByBank&&P.groupByBank[x.bank])fixedKeys.push(P.groupByBank[x.bank]);fixedKeys.forEach(function(k){var b=bankOf(k);for(var tt=0;tt<=T&&tt<x.t;tt++)Fbank[b][tt]+=x.amount;});
+      (x.interim||[]).forEach(function(e){if(e.t<=T){Fcash[e.t]+=e.amount;Fint[e.t]+=e.amount;}});
+      if (x.t <= T) { var it = x.payoutMode==='legacy'?x.amount*x.rate*(x.contractT??x.t)/12:x.final-x.amount; Fcash[x.t] += x.final; Fmat[x.t] += x.final; Fint[x.t] += it; }
+      else Fopen += x.payoutMode==='legacy'?x.amount*(1+x.rate*(x.t===x.contractT?T+1:Math.min(T+1,x.contractT))/12):T>=x.contractT?x.final:x.amount;
     });
     P.pins.forEach(function (pn) {
       if (pn.t > T) return;
-      var pr = P.products[pn.k], r = pr.rate[pn.t], b = bankOf(pr.bank);
+      var pr = P.products[pn.k], r = pr.rate[pn.t];
       Fplace[pn.t] += pn.amount;
-      for (var tt = pn.t; tt <= T && tt < pn.t + pr.term; tt++) Fbank[b][tt] += pn.amount;
+      var fixedKeys=[pr.bank];if(P.groupByBank&&P.groupByBank[pr.bank])fixedKeys.push(P.groupByBank[pr.bank]);fixedKeys.forEach(function(k){var b=bankOf(k);for(var tt=pn.t;tt<=T&&tt<pn.t+pr.term+((pr.releaseOffsets||[])[pn.t]||0);tt++)Fbank[b][tt]+=pn.amount;});
       unitFlows(pr.conv, r, pr.term).forEach(function (e) {
-        var m = pn.t + e.dt; if (m > T) return;
+        var m = pn.t + e.dt + (e.fin?(pr.releaseOffsets||[])[pn.t]||0:0); if (m > T) return;
         Fcash[m] += pn.amount * e.cash; Fint[m] += pn.amount * e.tax; if (e.fin) Fmat[m] += pn.amount * e.cash;
       });
-      if (pn.t + pr.term > T) Fopen += pn.amount * unitAccrued(pr.conv, r, T - pn.t + 1);
+      if (pn.t + pr.term + ((pr.releaseOffsets||[])[pn.t]||0) > T) Fopen += pn.amount * unitAccrued(pr.conv, r, Math.min(pr.term,T - pn.t + 1));
     });
     var FR = new Float64Array(T + 2);
     for (t = 0; t <= T; t++) for (i = 0; i < lead; i++) if (t - i >= 0) FR[t] += Fmat[t - i];
@@ -89,11 +94,17 @@
     var taxOn = P.tax.on && P.tax.rate > 0, qCol = {}, qRow = {}, decOf = {};
     if (taxOn) for (t = 0; t <= T; t++) if (P.isDec[t]) { decOf[P.year[t]] = t; }
     // ----- balance rows -----
-    var bRow = [];
+    var bRow = [], creditMode=Array.isArray(P.creditMonths), aCol=[], iCol=[], iRow=[];
+    if(creditMode)for(t=0;t<=T;t++){
+      aCol[t]=M.col('a'+t,0,P.creditMonths[t]?0:INF,false,0);
+      iCol[t]=M.col('i'+t,0,P.creditMonths[t]?INF:0,false,0);
+    }
     for (t = 0; t <= T; t++) {
-      var rhs = P.net[t] + Fcash[t] - FR[t] + (t > 0 ? (1 + rho[t]) * FR[t - 1] : (1 + rho[0]) * P.s0) - Fplace[t];
+      var factor=creditMode?1:1+rho[t];
+      var rhs = P.net[t] + Fcash[t] - FR[t] + factor * (t > 0 ? FR[t - 1] : P.s0) - Fplace[t];
       var r0 = M.row('b' + t, rhs, rhs); bRow.push(r0);
-      M.add(r0, uCol[t], 1); if (t > 0) M.add(r0, uCol[t - 1], -(1 + rho[t]));
+      M.add(r0, uCol[t], 1); if (t > 0) M.add(r0, uCol[t - 1], -factor);
+      if(creditMode){M.add(r0,iCol[t],-1);var rhsI=rho[t]*(t>0?FR[t-1]:P.s0);var ri=M.row('ia'+t,rhsI,rhsI);iRow[t]=ri;M.add(ri,aCol[t],1);M.add(ri,iCol[t],1);if(t>0){M.add(ri,aCol[t-1],-1);M.add(ri,uCol[t-1],-rho[t]);}}
     }
     if (taxOn) {
       Object.keys(decOf).forEach(function (ys) {
@@ -103,8 +114,8 @@
         M.add(rr, c, 1);
         for (var tt = 0; tt <= decOf[y]; tt++) {
           if (P.year[tt] !== y) continue;
-          konst += Fint[tt] + (tt > 0 ? rho[tt] * FR[tt - 1] : rho[0] * P.s0);
-          if (tt > 0) M.add(rr, uCol[tt - 1], -rho[tt]);
+          konst += Fint[tt] + (creditMode?0:(tt > 0 ? rho[tt] * FR[tt - 1] : rho[0] * P.s0));
+          if(creditMode)M.add(rr,iCol[tt],-1);else if (tt > 0) M.add(rr, uCol[tt - 1], -rho[tt]);
         }
         M.rows[rr].lb = konst;
         M.add(bRow[decOf[y]], c, P.tax.rate);
@@ -117,7 +128,7 @@
     // ----- candidate placements -----
     var cands = [], capBound = P.s0, wealthIdx = [], wealthVal = [];
     for (t = 0; t <= T; t++) capBound += P.inflow[t];
-    P.existing.forEach(function (x) { capBound += x.amount * (1 + x.rate * x.t / 12); });
+    P.existing.forEach(function (x) { capBound += x.final; });
     capBound *= 1.6;
     var bankTerms = null;
     var capOn = LP.core.hasBankCaps(P);
@@ -126,7 +137,8 @@
       for (k = 0; k < K; k++) {
         var pr = P.products[k], r = pr.rate[tau], L = pr.term;
         if (!(r > 0) || pr.maxU < pr.minU) continue;
-        if (!opt.allowBeyond && tau + L + lead > T) continue;
+        var releaseOffset=(pr.releaseOffsets||[])[tau]||0;
+        if (!opt.allowBeyond && tau + L + releaseOffset + lead > T) continue;
         if (opt.cand && !opt.cand[tau + '_' + k]) continue;
         if (opt.grid > 1 && tau % opt.grid !== 0 && !(opt.gridEv && opt.gridEv[tau])) continue; // coarse placement grid (large models in the embedded solver)
         var maxU = Math.min(pr.maxU, Math.max(pr.minU, Math.ceil(capBound / D)));
@@ -154,7 +166,7 @@
         co[tau] = D;
         var ev = unitFlows(pr.conv, r, L), wcoef = 0;
         for (i = 0; i < ev.length; i++) {
-          var m = tau + ev[i].dt;
+          var m = tau + ev[i].dt + (ev[i].fin?releaseOffset:0);
           if (m <= T) {
             co[m] = (co[m] || 0) - D * ev[i].cash;
             if (taxOn && ev[i].tax && decOf[P.year[m]] != null) tx[P.year[m]] = (tx[P.year[m]] || 0) - D * ev[i].tax;
@@ -165,21 +177,19 @@
               var Rc = D * ev[i].cash;
               co[tR] = (co[tR] || 0) + Rc;
               if (tR + 1 <= T) {
-                co[tR + 1] = (co[tR + 1] || 0) - (1 + rho[tR + 1]) * Rc;
-                if (taxOn && decOf[P.year[tR + 1]] != null) tx[P.year[tR + 1]] = (tx[P.year[tR + 1]] || 0) - rho[tR + 1] * Rc;
+                co[tR + 1] = (co[tR + 1] || 0) - (creditMode?1:1 + rho[tR + 1]) * Rc;
+                if(creditMode)M.add(iRow[tR+1],c,-rho[tR+1]*Rc);
+                else if (taxOn && decOf[P.year[tR + 1]] != null) tx[P.year[tR + 1]] = (tx[P.year[tR + 1]] || 0) - rho[tR + 1] * Rc;
               }
               if (tR === T) wcoef += Rc;
             }
           }
         }
-        if (tau + L > T) wcoef += D * unitAccrued(pr.conv, r, T - tau + 1);
+        if (tau + L + releaseOffset > T) wcoef += D * unitAccrued(pr.conv, r, Math.min(L,T - tau + 1));
         for (var key in co) M.add(bRow[+key], c, co[key]);
         for (var ky in tx) M.add(qRow[+ky], c, tx[ky]);
         if (wcoef) { wealthIdx.push(c); wealthVal.push(wcoef); }
-        if (capOn && LP.core.bankLimit(P, pr.bank) !== null) {
-          var b = bankOf(pr.bank);
-          (bankTerms[b] = bankTerms[b] || []).push({ c: c, from: tau, to: Math.min(T, tau + L - 1) });
-        }
+        if(capOn)LP.core.capKeysFor(P,pr.bank).forEach(function(name){var b=bankOf(name);(bankTerms[b]=bankTerms[b]||[]).push({c:c,from:tau,to:Math.min(T,tau+L+releaseOffset-1)});});
         cands.push({ col: c, t: tau, k: k });
       }
     }
@@ -190,6 +200,7 @@
     }
     // ----- wealth at T: s[T] + open deposits incl. accrued interest -----
     var wConst = FR[T] + Fopen;
+    if(creditMode){wealthIdx.push(aCol[T]);wealthVal.push(1);}
     if (opt.obj === 'wealth') {
       M.cols[uCol[T]].obj = 1;
       for (i = 0; i < wealthIdx.length; i++) M.cols[wealthIdx[i]].obj = wealthVal[i];

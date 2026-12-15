@@ -11,6 +11,17 @@
 .acts-tbl .tag { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 8px; line-height: 20px; border-radius: 999px; background: var(--fill); color: var(--ink-2); margin-right: 6px; }
 .acts-tbl tr.place .tag:first-child { background: var(--chip-place); color: var(--chip-place-ink); }
 .acts-tbl tr.mat .tag:first-child { background: var(--chip-mat); color: var(--chip-mat-ink); }
+/* Restore the standalone FIFORev action palette, in LiquiPlan's chip style. */
+.acts-tbl tr.withdrawal .tag:first-child { background: var(--chip-withdrawal); color: var(--chip-withdrawal-ink); }
+.acts-tbl tr.transfer .tag:first-child { background: var(--chip-transfer); color: var(--chip-transfer-ink); }
+.acts-tbl tr.top-up .tag:first-child { background: var(--chip-top-up); color: var(--chip-top-up-ink); }
+.acts-tbl tr.closure .tag:first-child { background: var(--chip-closure); color: var(--chip-closure-ink); }
+.acts-tbl .action-detail { font-weight: normal; font-size: 11px; margin-top: 3px; white-space: normal; }
+.fre-result-line { justify-content: space-between; margin-bottom: 10px; }
+.fre-result-details { margin-bottom: 12px; }
+.fre-result-details:not([open]) { padding: 0; background: transparent; border: 0; color: var(--ink-2); }
+.fre-result-details > summary { cursor: pointer; font-weight: 500; font-size: 13px; }
+.fre-result-details[open] > summary { margin-bottom: 10px; }
 @media (max-width: 720px) {
   .acts-tbl thead { display: none; }
   .acts-tbl, .acts-tbl tbody { display: block; }

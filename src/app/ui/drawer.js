@@ -102,7 +102,7 @@
     function productCount(b) { return allProducts(s).filter(function (p) { return p.bankId === b.id; }).length; }
     function listed(b) { return s.products.filter(function (p) { return p.bankId === b.id; }); } // what a bank's fold lists: parked offers are not among them
     function holdings() { return s.existing.concat((s.stash || {}).deposits || []); }
-    function usedBank(b) { return holdings().some(function(x){return x.bankId===b.id;}) || s.tgBankId===b.id || allProducts(s).some(function(p){return p.bankId===b.id && hasPin(p);}); }
+    function usedBank(b) { return s.banks.some(function(q){return q.referenceBankId===b.id;}) || holdings().some(function(x){return x.bankId===b.id;}) || s.tgBankId===b.id || allProducts(s).some(function(p){return p.bankId===b.id && hasPin(p);}); }
     function hasPin(p) { return s.pins.some(function (x) { return x.productId === p.id; }) || holdings().some(function(x){return x.productId===p.id;}); }
     function copyName(name, list, key) { var base = name.replace(/ \(copy(?: \d+)?\)$/i,'').replace(/ \(Kopie(?: \d+)?\)$/i,''); var n=1, v; do { v = t('bim_copySuffix') + (n === 1 ? '' : ' ' + n); v = base ? base + ' (' + v + ')' : v.charAt(0).toUpperCase() + v.slice(1); n++; } while(list.some(function(x){return x[key]===v;})); return v; }
     function bankTitle(b) {
@@ -116,7 +116,7 @@
       edit(function (st) { var n = 1, name; do { name = t('f_bank') + ' ' + n++; } while (st.banks.some(function (b) { return b.name === name; })); var b = { id: nextId('bank-', st.banks), name: name }; st.banks.push(b); opened['b:' + b.id] = true; });
     }), 'add'), key(btn(t('bim_expand'), function () { root.querySelectorAll('details[data-bim-key]').forEach(function (d) { d.open = true; }); remember(); }), 'expand'),
       key(btn(t('bim_collapse'), function () { root.querySelectorAll('details[data-bim-key]').forEach(function (d) { d.open = false; }); remember(); }), 'collapse')));
-    var convOpts = [['simple', t('conv_simple')], ['annual', t('conv_annual')], ['compound', t('conv_compound')]];
+    var convOpts = [['simple', t('conv_simple')], ['annual', t('conv_annual')], ['compound', t('conv_compound')], ['quarterly', t('conv_quarterly')]];
     s.banks.slice().sort(function (a, b) { return a.name.localeCompare(b.name, A.lang); }).forEach(function (b) {
       var bk = 'b:' + b.id, individual = b.cap != null, inherited = C.bankLimit({ bankCap: s.bankCap }, b.name);
       var nameF = field({ label: t('f_bank'), type: 'text', value: b.name, set: function (v) {
@@ -125,6 +125,11 @@
       } });
       var children = [key(nameF, bk + ':name'), key(check(t('bim_individual'), individual, function (v) { edit(function (st) { var now = C.bankLimit({ bankCap: st.bankCap }, b.name); if (v) b.cap = now === null ? 100000 : now; else delete b.cap; }); }), bk + ':individual'),
         individual ? key(num(t('f_cap'), b, 'cap', { min: 0, eur: true, empty: null, noNeg: true, bad: 'bim_badLimit', set: function (v) { if (v == null) { edit(function () { delete b.cap; }); return false; } } }), bk + ':cap') : null, // an empty field returns to the global limit
+        key(field({label:t('fre_reference'),type:'select',value:b.referenceBankId||'',options:[['',t('fre_direct')]].concat(A.bankOptions().filter(function(o){var q=s.banks.find(function(x){return x.id===o[0];});while(q){if(q===b)return false;q=s.banks.find(function(x){return x.id===q.referenceBankId;});}return true;})),set:function(v){update(b,'referenceBankId',v);}}),bk+':reference'),
+        key(num(t('fre_incoming'),b,'incomingDays',{min:0,max:365,dflt:0},Math.round),bk+':incoming'),key(num(t('fre_outgoing'),b,'outgoingDays',{min:0,max:365,dflt:0},Math.round),bk+':outgoing'),
+        key(field({label:t('fre_dayConvention'),type:'select',value:b.dayConvention||'WEEKDAY',options:[['WEEKDAY',t('fre_weekday')],['CALENDAR',t('fre_calendar')]],set:function(v){update(b,'dayConvention',v);}}),bk+':days'),
+        key(field({label:t('fre_group'),type:'text',value:b.groupId||'',set:function(v){apply(function(){b.groupId=v.trim();delete b.groupCap;},true);}}),bk+':group'),
+        b.groupId?key(field({label:t('fre_groupcap'),value:(s.banks.find(q=>q.groupId===b.groupId&&q.groupCap!=null)||{}).groupCap,empty:null,min:0,eur:true,set:function(v){apply(function(){s.banks.filter(q=>q.groupId===b.groupId).forEach(q=>{if(v==null)delete q.groupCap;else q.groupCap=v;});},true);}}),bk+':groupcap'):null,
         el('div', { class: 'bim-actions' }, key(btn(t('bim_addProduct'), function () { edit(function (st) { var p = {id: nextId('p', st.products.concat((st.stash || {}).offers || [])), bankId: b.id, bank: b.name, label: '', term: 12, rate: 0, min: 0, max: 0, conv: 'simple', on: true, procDays: 0}; st.products.push(p); st.sec.offers = true; opened[bk] = opened['p:' + p.id] = true; }); }), bk + ':addProduct'),
           key(btn(t('bim_duplicateBank'), function(){ edit(function(st){var c=JSON.parse(JSON.stringify(b)); c.id=nextId('bank-',st.banks); c.name=copyName(b.name,st.banks,'name'); st.banks.push(c); [st.products,(st.stash||{}).offers||[]].forEach(function(list){list.filter(function(p){return p.bankId===b.id;}).forEach(function(p){var q=JSON.parse(JSON.stringify(p));q.id=nextId('p',allProducts(st));q.bankId=c.id;q.bank=c.name;list.push(q);});}); opened['b:'+c.id]=true;}); }), bk + ':duplicate'),
           key(btn(t('bim_removeBank'), function () { if (!usedBank(b) && window.confirm(t('bim_confirmRemoveBank',{name:b.name,n:productCount(b)}))) edit(function (st) { st.products=st.products.filter(function(p){return p.bankId!==b.id;}); if(st.stash.offers) st.stash.offers=st.stash.offers.filter(function(p){return p.bankId!==b.id;}); st.sec.offers=st.products.length>0; st.banks.splice(st.banks.indexOf(b), 1); }); }, usedBank(b)), bk + ':remove')),
@@ -173,6 +178,13 @@
       el('div', { class: 'f2' }, field({ id: 'in-tgrate', label: t('f_tgRate'), value: s.tgRate, min: 0, step: 0.05, set: function (v) { touch(function (st) { st.tgRate = v; }); } }),
         field({ id: 'in-tgbank', label: t('f_tgBank'), type: 'select', value: s.tgBankId || '', options: [['', t('bim_unassigned')]].concat(A.bankOptions()), names: 'bank', set: function (v) { touch(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); } }))
     ]));
+    body.appendChild(group('fre-savings',t('fre_savings'),isOpen('fre-savings',false),[
+      check(t('fre_weekly'),!!s.weekly?.on,function(v){touch(function(st){st.weekly.on=v;},true);},'fre-weekly'),
+      field({id:'fre-access',label:t('fre_access'),type:'date',value:s.weekly?.nextDate||'',set:function(v){touch(function(st){st.weekly.nextDate=v;});}}),
+      field({id:'fre-credit',label:t('fre_credit'),type:'date',value:s.nextCreditDate||'',set:function(v){touch(function(st){st.nextCreditDate=v;});}}),
+      field({id:'fre-creditfreq',label:t('fre_creditfreq'),type:'select',value:s.payoutFrequency||'ANNUAL',options:[['MONTHLY',t('fre_monthly')],['QUARTERLY',t('fre_quarterly')],['ANNUAL',t('fre_annual')]],set:function(v){touch(function(st){st.payoutFrequency=v;});}}),
+      field({id:'fre-notice',label:t('fre_notice'),value:s.withdrawalDays||0,min:0,max:365,set:function(v){touch(function(st){st.withdrawalDays=Math.round(v);});}}),
+      el('p',{class:'small muted',text:t('fre_savingsLimit')})]));
     body.appendChild(group('need', t('grp_need'), isOpen('need', true), [
       el('div', { class: 'f2' }, field({ id: 'in-need', label: t('f_need'), value: s.need, min: 0, eur: true, set: function (v) { touch(function (st) { st.need = v; }); } }),
         field({ id: 'in-needidx', label: A.term('idx', t('f_needIdx')), value: s.needIdx, step: 0.1, set: function (v) { touch(function (st) { st.needIdx = v; }); } })),
@@ -192,7 +204,10 @@
         el('div', { class: 'f2' }, field({ id: xid + 'amount', label: t('f_amount'), value: x.amount, min: 0, eur: true, set: function (v) { touch(function () { x.amount = v; }); } }),
           field({ id: xid + 'rate', label: t('f_rate'), value: x.rate, min: 0, step: 0.05, set: function (v) { touch(function () { x.rate = v; }); } })),
         el('div', { class: 'f2' }, field({ id: xid + 'mat', label: t('f_maturity'), type: 'date', value: x.maturity, set: function (v) { if (C.parseISO(v)) touch(function () { x.maturity = v; }); } }),
-          field({ id: xid + 'bank', label: t('f_bank'), type: 'select', value: x.bankId || '', options: A.bankOptions(), names: 'bank', set: function (v) { touch(function () { x.bankId = v; }, true); } })));
+          field({ id: xid + 'bank', label: t('f_bank'), type: 'select', value: x.bankId || '', options: A.bankOptions(), names: 'bank', set: function (v) { touch(function () { x.bankId = v; }, true); } })),
+        el('div',{class:'f2'},field({id:xid+'opening',label:t('fre_opening'),type:'date',value:x.startDate||'',set:function(v){touch(function(){x.startDate=v;});}}),field({id:xid+'payout',label:t('fre_payout'),value:x.maturityValue,empty:null,min:0,eur:true,set:function(v){touch(function(){if(v==null)delete x.maturityValue;else x.maturityValue=v;});}})),
+        field({id:xid+'proc',label:t('q08c'),value:x.procDays||0,min:0,max:365,set:function(v){touch(function(){x.procDays=Math.round(v);});}}),
+        field({id:xid+'conv',label:t('f_conv'),type:'select',value:x.conv||'simple',options:['simple','annual','compound','quarterly'].map(function(v){return [v,t('conv_'+v)];}),set:function(v){touch(function(){x.conv=v;});}}));
     });
     body.appendChild(group('exist', t('grp_exist'), isOpen('exist', false), [A.noBankHint(), el('div', { class: 'rows' }, exRows),
       el('button', { class: 'btn sm', type: 'button', text: t('add'), onclick: function () { touch(function (st) { st.existing.push({ id: 'e' + Date.now().toString(36), label: t('newExist'), type: 'festgeld', bank: st.banks.length ? st.banks[0].name : '', bankId: st.banks.length ? st.banks[0].id : undefined, amount: 10000, rate: 2, maturity: C.iso(C.parseISO(st.startDate).y + 1, C.parseISO(st.startDate).m, 15) }); }, true); } })]));
@@ -245,6 +260,8 @@
       check(A.term('maxdep', t('f_maxOn')), s.trancheCap.on, function (v) { touch(function (st) { st.trancheCap.on = v; }); }, 'in-maxon'),
       field({ id: 'in-max', label: t('f_maxN'), value: s.trancheCap.max, min: 1, max: 999, empty: 6, set: function (v) { touch(function (st) { st.trancheCap.max = Math.max(1, Math.round(v)); }, true); } }),
       el('p', { class: 'small muted', text: t('f_maxHint') }),
+      check(t('r_scen'), A.compareRates, function (v) { A.setCompareRates(v); }, 'in-compare-rates'),
+      el('p', { class: 'small muted', text: t('sc_optionalHint') }),
       check(A.term('nolimit', t('f_unlimited')), s.unlimited, function (v) { touch(function (st) { st.unlimited = v; }); }, 'in-unlimited'),
       el('p', { class: 'small muted', text: t('f_unlimitedHint') }),
       field({ id: 'in-naive', label: A.term('base', t('f_naive')), value: s.naiveReserve, min: 0, max: 24, step: 1, set: function (v) { touch(function (st) { st.naiveReserve = v; }); } }),

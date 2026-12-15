@@ -122,7 +122,7 @@
   }
   // How many banks and products of `old` come out of an import with other values (a product's parked or active place is not a value).
   function overwritten(old, next) {
-    function bank(b) { return JSON.stringify([b.name, b.cap == null ? null : +b.cap]); }
+    function bank(b) { return JSON.stringify([b.name, b.cap == null ? null : +b.cap,b.referenceBankId||null,b.incomingDays||0,b.outgoingDays||0,b.dayConvention||'WEEKDAY',b.groupId||null,b.groupCap==null?null:+b.groupCap]); }
     function product(p) { return JSON.stringify([p.bankId, p.label || '', +p.term || 0, +p.rate || 0, +p.min || 0, +p.max || 0, p.conv || 'simple', p.on !== false, +p.procDays || 0]); }
     function all(s) { return s.products.concat((s.stash && s.stash.offers) || []); }
     function count(a, b, sig) { return a.filter(function (x) { var y = b.filter(function (q) { return q.id === x.id; })[0]; return y && sig(x) !== sig(y); }).length; }
@@ -218,6 +218,7 @@
     document.addEventListener('click', function (e) { if (!menu.contains(e.target)) closeMenu(); });
     $('btnDlHtml').onclick = function () { closeMenu(); A.saveFile('Liquiditaetsplaner_' + stamp() + '.html', A.buildHtml(), 'text/html'); };
     $('btnDlXlsx').onclick = function () { closeMenu(); A.exportXlsx(); };
+    $('btnDlResultJson').onclick = function () { closeMenu(); A.exportResultJson(); };
     $('btnDlJson').onclick = function () { closeMenu(); openModal(t('stateTitle'), t('stateHint'), JSON.stringify(A.state, null, 2), 'Liquiditaetsplan_' + stamp() + '.json', null); };
     $('btnImJson').onclick = function () { closeMenu(); openModal(t('stateTitle'), t('stateHint'), '', 'Liquiditaetsplan.json', importPlan); };
     $('btnBankMerge').onclick=function(){closeMenu();importBanks('merge');};

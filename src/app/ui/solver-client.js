@@ -58,6 +58,8 @@
   };
   S.send = function (job) { if (S.worker) S.worker.postMessage({ type: 'solve', id: job.id, state: job.state, over: job.over, cfg: job.cfg }); };
   S.runMain = function (job) {
+    // Optional comparisons must never fall back to a potentially blocking main-thread solve.
+    if (job.cfg.workerOnly) { delete S.jobs[job.id]; job.reject(new Error('worker required for rate comparison')); return; }
     setTimeout(function () {
       if (!S.jobs[job.id]) return;
       var P = C.prepare(job.state, job.over);

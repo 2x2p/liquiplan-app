@@ -44,3 +44,17 @@
 
 .menu-pop .menu-heading { padding: 7px 10px 3px; font-size: 11px; color: var(--muted); font-weight: 600; border-top: 1px solid var(--line); }
 .menu-pop { max-height: 65vh; overflow-y: auto; }
+
+/* FRE 0.8: shorter controls, with wrapping rather than clipped labels. */
+@media (min-width:721px) {
+  .top .ctl { gap:5px; }
+  .top .btn { padding-inline:9px; }
+  .top .btn.icon { padding-inline:0; }
+  #selScenario { width:10rem; }
+  #freEngine { max-width:10rem; }
+  #solverBadge { width:8rem; }
+}
+@media (min-width:721px) and (pointer:fine) {
+  .menu-pop button { padding:5px 9px; }
+  .menu-pop .menu-heading { padding:5px 9px 2px; }
+}
