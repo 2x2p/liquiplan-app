@@ -1,6 +1,8 @@
 /* ===== core.js: shared input preparation (dates, calendar, cash-flow timeline, rates) =====
-   Used by the main thread and by the solver worker. Contains NO payout, tax or balance logic:
-   the solver model (worker) and the simulator (main thread) each implement that on their own. */
+   Used by the main thread and by the solver worker. Contains no tax or balance logic and no payout logic for new
+   deposits: the solver model (worker) and the simulator (main thread) each implement that on their own. What is fixed
+   by contract is prepared here once for both: what an existing holding pays (holdingPayout) and in which month the
+   money of a maturity reaches the current account (settlementDate). */
 (function (root) {
   'use strict';
   var LP = root.LP = root.LP || {};
@@ -83,8 +85,24 @@
       byId[b.id] = b; byName[b.name] = b;
     }
     banks.forEach(register);
-    var groups=Object.create(null);banks.forEach(function(b){if(b.groupCap!=null){if(!b.groupId||!validCap(b.groupCap))throw Error('Invalid protection group cap: '+b.name);if(groups[b.groupId]!=null&&groups[b.groupId]!==b.groupCap)throw Error('Conflicting protection group caps: '+b.groupId);groups[b.groupId]=b.groupCap;}});
-    banks.forEach(function(b){var seen=new Set([b.id]), q=b;while(q.referenceBankId){if(seen.has(q.referenceBankId)||!byId[q.referenceBankId])throw Error('Invalid reference bank route: '+b.name);seen.add(q.referenceBankId);q=byId[q.referenceBankId];} ['incomingDays','outgoingDays'].forEach(function(k){if(b[k]!=null&&(!Number.isInteger(b[k])||b[k]<0||b[k]>365))throw Error('Invalid transfer days: '+b.name);});if(b.dayConvention&&!['CALENDAR','WEEKDAY'].includes(b.dayConvention))throw Error('Invalid bank day convention: '+b.name);});
+    // a protection group has one limit, entered on any of its banks
+    var groupCaps = Object.create(null);
+    banks.forEach(function (b) {
+      if (b.groupCap == null) return;
+      if (!b.groupId || !validCap(b.groupCap)) throw fail('bankGroupCap', 'Invalid protection group cap: ' + b.name, { name: b.name });
+      if (groupCaps[b.groupId] != null && groupCaps[b.groupId] !== b.groupCap) throw fail('bankGroupConflict', 'Conflicting protection group caps: ' + b.groupId, { name: b.name });
+      groupCaps[b.groupId] = b.groupCap;
+    });
+    // a payout route: a chain of reference banks without a loop, whole transfer days, a known way to count them
+    banks.forEach(function (b) {
+      var seen = new Set([b.id]), q = b;
+      while (q.referenceBankId) {
+        if (seen.has(q.referenceBankId) || !byId[q.referenceBankId]) throw fail('bankRoute', 'Invalid reference bank route: ' + b.name, { name: b.name });
+        seen.add(q.referenceBankId); q = byId[q.referenceBankId];
+      }
+      ['incomingDays', 'outgoingDays'].forEach(function (k) { if (b[k] != null && !validDays(b[k])) throw fail('bankDays', 'Invalid transfer days: ' + b.name, { name: b.name }); });
+      if (b.dayConvention && ['CALENDAR', 'WEEKDAY'].indexOf(b.dayConvention) < 0) throw fail('bankDayConvention', 'Invalid bank day convention: ' + b.name, { name: b.name });
+    });
     function get(name) {
       if (byName[name]) return byName[name];
       var id; do { id = 'bank-' + next++; } while (byId[id]);
@@ -104,6 +122,8 @@
       if (!b) throw fail('tgBankUnknown', 'Unknown savings bank ID: ' + state.tgBankId);
       state.tgBankId = b.id; state.tgBank = b.name;
     }
+    // the bank of the current account (optional): the end of every payout route
+    if (state.giroBankId != null && state.giroBankId !== '' && !byId[state.giroBankId]) throw fail('giroBankUnknown', 'Unknown current account bank ID: ' + state.giroBankId);
     return state;
   }
   /* An import that refuses a file throws one of these. `message` stays English (tests match it); `code` names the
@@ -138,7 +158,7 @@
     });
     obj.products.concat(obj.parkedProducts || []).forEach(function (p) {
       if (!p || !validID(p.id) || pIds.has(p.id) || !bIds.has(p.bankId)) throw fail('catProduct', 'Invalid, duplicate or unassigned product: ' + (p && p.id), { product: productInfo(p && typeof p === 'object' ? p : null, obj.banks) });
-      if (!validTerm(p.term) || !validCap(p.rate) || ['min','max','procDays'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.conv != null && ['simple','annual','compound','quarterly'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw fail('catTerms', 'Invalid product terms: ' + p.id, { product: productInfo(p, obj.banks) });
+      if (!validTerm(p.term) || !validCap(p.rate) || ['min','max'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.procDays != null && !validDays(p.procDays)) || (p.conv != null && ['simple','annual','compound','quarterly'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw fail('catTerms', 'Invalid product terms: ' + p.id, { product: productInfo(p, obj.banks) });
       pIds.add(p.id);
     });
   }
@@ -221,6 +241,7 @@
     var holdings = (s.existing || []).concat(s.stash.deposits || []);
     holdings.forEach(function(h){if(!ids.has(h.bankId) || (h.productId && (!all.has(h.productId) || !s.products.concat(s.stash.offers || []).some(function(p){return p.id===h.productId && p.bankId===h.bankId;})))) throw fail('orphanHolding', 'Import would orphan an existing holding: ' + (h.label || h.id), { holding: holdingInfo(h, old.banks) });});
     if(s.tgBankId && !ids.has(s.tgBankId)) throw fail('orphanTgBank', 'Import would remove the bank of existing overnight savings', { bank: bankNameOf(old.banks, s.tgBankId) });
+    if (s.giroBankId && !ids.has(s.giroBankId)) throw fail('orphanGiroBank', 'Import would remove the bank of the current account', { bank: bankNameOf(old.banks, s.giroBankId) });
     (s.pins || []).forEach(function(p){if(!active.has(p.productId)) throw fail('orphanPin', 'Import would orphan a pinned placement: ' + p.id, { month: String(p.month || ''), product: productInfo(oldProducts.find(function(q){return q.id === p.productId;}) || null, old.banks) });});
     // Do not allow a referenced product to change its bank, even in replace mode.
     oldProducts.forEach(function(p){var q=s.products.concat(s.stash.offers || []).find(function(x){return x.id===p.id;}); if(q && q.bankId!==p.bankId && (holdings.some(function(h){return h.productId===p.id;}) || (s.pins || []).some(function(h){return h.productId===p.id;}))) throw fail('movedReferenced', 'Import would move a referenced product: '+p.id, { product: productInfo(p, old.banks), bank: bankNameOf(banks, q.bankId) });});
@@ -234,10 +255,10 @@
   // Holdings exports contain financial balances and contracts, not product definitions.
   function holdingsJSON(state) {
     var s = copyJSON(state); syncBanks(s); var stash = s.stash || {};
-    var ids = new Set((s.existing || []).concat(stash.deposits || []).map(function(h){return h.bankId;})); if(s.tgBankId) ids.add(s.tgBankId);
+    var ids = new Set((s.existing || []).concat(stash.deposits || []).map(function(h){return h.bankId;})); if(s.tgBankId) ids.add(s.tgBankId); if(s.giroBankId) ids.add(s.giroBankId);
     var fields = ['id','bankId','productId','label','type','amount','rate','maturity','procDays','startDate','maturityValue','conv'];
     return {format:'liquiplan-holdings',version:1, banks:s.banks.filter(function(b){return ids.has(b.id);}).map(function(b){return pickFields(b,['id','name']);}),
-      giro:s.giro == null ? 0 : s.giro,tg:s.tg == null ? 0 : s.tg,tgRate:s.tgRate == null ? 0 : s.tgRate,tgBankId:s.tgBankId || null,
+      giro:s.giro == null ? 0 : s.giro,giroBankId:s.giroBankId || null,tg:s.tg == null ? 0 : s.tg,tgRate:s.tgRate == null ? 0 : s.tgRate,tgBankId:s.tgBankId || null,
       weekly:s.weekly || {on:false,nextDate:''},...pickFields(s,['nextCreditDate','payoutFrequency','withdrawalDays']),parkedWeekly:stash.weekly || null,
       existing:(s.existing || []).map(function(h){return pickFields(h,fields);}),parkedDeposits:(stash.deposits || []).map(function(h){return pickFields(h,fields);})};
   }
@@ -247,24 +268,42 @@
     var bankIds=new Set(), hIds=new Set(), products=(s.products||[]).concat(s.stash.offers||[]);
     obj.banks.forEach(function(b){if(!b || !validID(b.id) || bankIds.has(b.id) || !s.banks.some(function(q){return q.id===b.id && q.name===b.name;})) throw fail('holdBank', 'Missing bank or bank ID/name mismatch: '+(b&&b.name), { name: b && typeof b.name === 'string' ? b.name : '' }); bankIds.add(b.id);});
     if(obj.tgBankId != null && !bankIds.has(obj.tgBankId)) throw fail('holdTgBank', 'Missing overnight savings bank');
+    if (obj.giroBankId != null && !bankIds.has(obj.giroBankId)) throw fail('holdGiroBank', 'Missing current account bank');
     function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(v))return false;var d=parseISO(v);return !!d&&d.m>=1&&d.m<=12&&d.d>=1&&d.d<=daysInMonth(d.y,d.m);}
+    // an opening date is a full date (as the plan reads it, see holdingPayout) before the maturity
+    function validOpening(h) {
+      if (!h.startDate) return true;
+      if (!validDay(h.startDate)) return false;
+      var end = parseISO(h.maturity);
+      return !!end && cmpDate(parseISO(h.startDate), end) < 0;
+    }
     // a holding is a label (text), one of the two kinds the app knows, an amount, a rate and a maturity
     function validate(h){
-      var bad = !h || typeof h !== 'object' || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validCap(h.procDays)) || (h.startDate && !validDate(h.startDate)) || (h.maturityValue!=null && !validCap(h.maturityValue)) || (h.conv!=null && !['simple','annual','compound','quarterly'].includes(h.conv)) || (h.label!=null && typeof h.label!=='string') || (h.type!=null && h.type!=='festgeld' && h.type!=='spar');
+      var bad = !h || typeof h !== 'object' || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validDays(h.procDays)) || !validOpening(h) || (h.maturityValue!=null && !validCap(h.maturityValue)) || (h.conv!=null && !['simple','annual','compound','quarterly'].includes(h.conv)) || (h.label!=null && typeof h.label!=='string') || (h.type!=null && h.type!=='festgeld' && h.type!=='spar');
       if(bad || (h.productId && !products.some(function(p){return p.id===h.productId && p.bankId===h.bankId;}))) throw fail(bad ? 'holdInvalid' : 'holdProduct', 'Invalid or unassigned holding: '+(h&&h.id), { holding: holdingInfo(h && typeof h === 'object' ? h : null, obj.banks) });
       hIds.add(h.id); return pickFields(h,['id','bankId','productId','label','type','amount','rate','maturity','procDays','startDate','maturityValue','conv']);}
     function weekly(w){if(!w || typeof w.on!=='boolean' || !validDate(w.nextDate)) throw fail('holdWeekly', 'Invalid savings access settings'); return pickFields(w,['on','nextDate']);}
     s.existing=obj.existing.map(validate); s.stash.deposits=obj.parkedDeposits.map(validate); if(!s.stash.deposits.length) delete s.stash.deposits;
     s.giro=obj.giro;s.tg=obj.tg;s.tgRate=obj.tgRate;s.tgBankId=obj.tgBankId||undefined;s.tgBank='';s.weekly=weekly(obj.weekly);
-    if(obj.nextCreditDate!=null&&!validDate(obj.nextCreditDate)||obj.payoutFrequency!=null&&!['MONTHLY','QUARTERLY','ANNUAL'].includes(obj.payoutFrequency)||obj.withdrawalDays!=null&&(!Number.isInteger(obj.withdrawalDays)||obj.withdrawalDays<0||obj.withdrawalDays>365))throw Error('Invalid savings credit settings');
+    if (obj.giroBankId) s.giroBankId = obj.giroBankId; else delete s.giroBankId;
+    var badCredit = (obj.nextCreditDate != null && !validDate(obj.nextCreditDate)) || (obj.payoutFrequency != null && ['MONTHLY', 'QUARTERLY', 'ANNUAL'].indexOf(obj.payoutFrequency) < 0) || (obj.withdrawalDays != null && !validDays(obj.withdrawalDays));
+    if (badCredit) throw fail('holdCredit', 'Invalid savings credit settings');
     ['nextCreditDate','payoutFrequency','withdrawalDays'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(obj,k))s[k]=obj[k];else delete s[k];});
     if(obj.parkedWeekly!=null){if(!validCap(obj.parkedWeekly.tg)||typeof obj.parkedWeekly.tgRate!=='number'||!isFinite(obj.parkedWeekly.tgRate)) throw fail('holdParkedWeekly', 'Invalid parked savings');s.stash.weekly=pickFields(obj.parkedWeekly,['tg','tgRate']);}else delete s.stash.weekly;
     s.sec.deposits=s.existing.length>0;syncBanks(s);return s;
   }
-  // Null means no limit; zero is a real cap. Individual caps override the global fallback.
-  function capKeysFor(P,bank){var out=[];if(bankLimit(P,bank)!==null)out.push(bank);var g=P.groupByBank&&P.groupByBank[bank];if(g&&bankLimit(P,g)!==null)out.push(g);return out;}
+  // The limits a deposit at `bank` counts towards: the bank's own (if it has one) and its protection group's (if any).
+  function capKeysFor(P, bank) {
+    var out = [];
+    if (bankLimit(P, bank) !== null) out.push(bank);
+    var g = P.groupByBank && P.groupByBank[bank];
+    if (g && bankLimit(P, g) !== null) out.push(g);
+    return out;
+  }
+  // Null means no limit; zero is a real cap. Individual caps override the global fallback. A protection group is
+  // named by its key in P.groupCaps and has exactly its own limit.
   function bankLimit(P, bank) {
-    if(P.groupCaps&&Object.prototype.hasOwnProperty.call(P.groupCaps,bank))return P.groupCaps[bank];
+    if (P.groupCaps && Object.prototype.hasOwnProperty.call(P.groupCaps, bank)) return P.groupCaps[bank];
     if (P.bankCaps && Object.prototype.hasOwnProperty.call(P.bankCaps, bank) && validCap(P.bankCaps[bank])) return P.bankCaps[bank];
     return P.bankCap && P.bankCap.on ? globalCap(P.bankCap.cap) : null;
   }
@@ -272,26 +311,70 @@
     return bankLimit(P, '') !== null || Object.keys(P.bankCaps || {}).some(function (b) { return validCap(P.bankCaps[b]); }) || Object.keys(P.groupCaps||{}).length>0;
   }
 
-  // Fixed contractual payouts; preserve legacy remaining-month approximation when opening date is absent.
-  function monthAdd(d,n) { var y=ymOf(ymIdx(d.y,d.m)+n); return {y:y.y,m:y.m,d:Math.min(d.d,daysInMonth(y.y,y.m))}; }
-  function elapsedMonths(a,b) { var n=ymIdx(b.y,b.m)-ymIdx(a.y,a.m); if(cmpDate(monthAdd(a,n),b)>0)n--; var d=monthAdd(a,n), e=monthAdd(a,n+1); var stamp=x=>Date.UTC(x.y,x.m-1,x.d); return n+(stamp(b)-stamp(d))/(stamp(e)-stamp(d)); }
-  function settlementDate(maturity,bankId,processingDays,bankById,homeId) {
-    var date=maturity, b=bankById[bankId];
-    function wait(n,conv) { if(!Number.isInteger(n)||n<0||n>365)throw Error('Invalid processing days');while(n>0){date=addDays(date,1);if(conv==='CALENDAR'||![0,6].includes(dow(date.y,date.m,date.d)))n--;} }
-    wait(processingDays||0,b&&b.dayConvention);
-    var seen=new Set();while(b&&b.id!==homeId){if(seen.has(b.id))throw Error('Reference bank cycle');seen.add(b.id);var dest=b.referenceBankId?bankById[b.referenceBankId]:bankById[homeId];if(b.referenceBankId&&!dest)throw Error('Unknown reference bank');wait(b.outgoingDays||0,b.dayConvention);if(dest)wait(dest.incomingDays||0,dest.dayConvention);b=dest;}
+  // transfer and processing days: a whole number from 0 to 365
+  function validDays(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 365; }
+  // a full calendar date written YYYY-MM-DD
+  function validDay(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    var d = parseISO(v);
+    return d.m >= 1 && d.m <= 12 && d.d >= 1 && d.d <= daysInMonth(d.y, d.m);
+  }
+  function monthAdd(d, n) { var y = ymOf(ymIdx(d.y, d.m) + n); return { y: y.y, m: y.m, d: Math.min(d.d, daysInMonth(y.y, y.m)) }; }
+  // months from a to b, the last one pro rata by its days
+  function elapsedMonths(a, b) {
+    var n = ymIdx(b.y, b.m) - ymIdx(a.y, a.m);
+    if (cmpDate(monthAdd(a, n), b) > 0) n--;
+    var d = monthAdd(a, n), e = monthAdd(a, n + 1);
+    function stamp(x) { return Date.UTC(x.y, x.m - 1, x.d); }
+    return n + (stamp(b) - stamp(d)) / (stamp(e) - stamp(d));
+  }
+  /* The day the money of a deposit maturing on `maturity` reaches the current account: first the bank's processing
+     days, then along the route, bank by bank, each bank's outgoing days and the next bank's incoming days. A bank
+     passes the money to its reference bank, one without a reference bank to the current account's bank (homeId).
+     Without a current account bank the route ends after the last bank's outgoing days. Days are counted as each
+     bank counts them: calendar days, or Monday to Friday (the default; public holidays are not skipped). */
+  function settlementDate(maturity, bankId, processingDays, bankById, homeId) {
+    var date = maturity, b = bankById[bankId];
+    function wait(n, conv) {
+      if (!validDays(n)) throw Error('Invalid processing days');
+      while (n > 0) {
+        date = addDays(date, 1);
+        var w = dow(date.y, date.m, date.d);
+        if (conv === 'CALENDAR' || (w !== 0 && w !== 6)) n--;
+      }
+    }
+    wait(processingDays || 0, b && b.dayConvention);
+    var seen = new Set();
+    while (b && b.id !== homeId) {
+      if (seen.has(b.id)) throw Error('Reference bank cycle');
+      seen.add(b.id);
+      var dest = b.referenceBankId ? bankById[b.referenceBankId] : bankById[homeId];
+      if (b.referenceBankId && !dest) throw Error('Unknown reference bank');
+      wait(b.outgoingDays || 0, b.dayConvention);
+      if (dest) wait(dest.incomingDays || 0, dest.dayConvention);
+      b = dest;
+    }
     return date;
   }
-  function holdingPayout(x,t) {
-    var principal=num(x.amount), rate=num(x.rate)/100, start=parseISO(x.startDate), end=parseISO(x.maturity), conv=x.conv||'simple';
-    if(x.maturityValue!=null && x.maturityValue!=='' && !validCap(x.maturityValue))throw Error('Invalid exact maturity payout: '+x.id);
-    if(x.startDate && (!start || !/^\d{4}-\d{2}-\d{2}$/.test(x.startDate) || start.m<1 || start.m>12 || start.d<1 || start.d>daysInMonth(start.y,start.m)))throw Error('Invalid contract opening date: '+x.id);
-    if(start && (!end || cmpDate(start,end)>=0))throw Error('Contract opening must precede maturity: '+x.id);
-    var L=start?elapsedMonths(start,end):t, interval=conv==='quarterly'?3:12, n=Math.floor(L/interval), rem=L-n*interval, g=1+rate*L/12;
-    if(start && (conv==='compound'||conv==='quarterly'))g=powi(1+rate*interval/12,n)*(1+rate*rem/12);
-    if(start && conv==='annual')g=1+rate*(rem===0&&L>0?12:rem)/12;
-    var exact=x.maturityValue!=null&&x.maturityValue!=='';
-    return {final:exact?x.maturityValue:start?Math.round(principal*g*100)/100:principal*g, mode:exact?'exact':start?'contract':'legacy'};
+  /* What an existing holding pays at maturity: { final, interest, mode }. `t` is the number of months from the plan's
+     first month to the maturity month.
+       exact:    the payout entered (maturityValue).
+       contract: with an opening date, interest from that date by the holding's convention, rounded to cents.
+       legacy:   without either, simple interest for the t months, computed in 1.6's order of operations so that such a
+                 plan stays the same to the last bit. */
+  function holdingPayout(x, t) {
+    var principal = num(x.amount), rate = num(x.rate) / 100, start = parseISO(x.startDate), end = parseISO(x.maturity), conv = x.conv || 'simple';
+    var exact = x.maturityValue != null && x.maturityValue !== '';
+    if (exact && !validCap(x.maturityValue)) throw Error('Invalid exact maturity payout: ' + x.id);
+    if (x.startDate && !validDay(x.startDate)) throw Error('Invalid contract opening date: ' + x.id);
+    if (start && (!end || cmpDate(start, end) >= 0)) throw Error('Contract opening must precede maturity: ' + x.id);
+    if (exact) return { final: x.maturityValue, interest: x.maturityValue - principal, mode: 'exact' };
+    if (!start) { var it = principal * rate * t / 12; return { final: principal + it, interest: it, mode: 'legacy' }; }
+    var L = elapsedMonths(start, end), interval = conv === 'quarterly' ? 3 : 12, n = Math.floor(L / interval), rem = L - n * interval, g = 1 + rate * L / 12;
+    if (conv === 'compound' || conv === 'quarterly') g = powi(1 + rate * interval / 12, n) * (1 + rate * rem / 12);
+    if (conv === 'annual') g = 1 + rate * (rem === 0 && L > 0 ? 12 : rem) / 12;
+    var pay = Math.round(principal * g * 100) / 100;
+    return { final: pay, interest: pay - principal, mode: 'contract' };
   }
   function prepare(state, over) {
     over = over || {};
@@ -321,11 +404,25 @@
       bankById[b.id] = b;
       if (validCap(b.cap)) P.bankCaps[b.name] = b.cap;
     });
-    P.groupCaps=Object.create(null);P.groupByBank=Object.create(null);
-    var groupKeys=Object.create(null), names=new Set((state.banks||[]).map(b=>b.name));
-    (state.banks||[]).forEach(function(b){if(b.groupId&&b.groupCap!=null){var g=groupKeys[b.groupId];if(!g){g='Protection group: '+b.groupId;while(names.has(g))g=' '+g;names.add(g);groupKeys[b.groupId]=g;}if(P.groupCaps[g]!=null&&P.groupCaps[g]!==b.groupCap)throw Error('Conflicting group caps');P.groupCaps[g]=b.groupCap;}});
-    (state.banks||[]).forEach(function(b){if(groupKeys[b.groupId])P.groupByBank[b.name]=groupKeys[b.groupId];});
-    var namedHomes=(state.banks||[]).filter(function(b){return ['home bank','hausbank','bank0'].includes(b.name.trim().toLowerCase());}), homeId=state.giroBankId||(namedHomes.length===1?namedHomes[0].id:null);
+    // protection groups: a limit under a key that no bank is named (P.groupCaps), and each member bank's key (P.groupByBank)
+    var bankList = (state.banks || []).filter(Boolean);
+    P.groupCaps = Object.create(null); P.groupByBank = Object.create(null);
+    var groupKeys = Object.create(null), names = new Set(bankList.map(function (b) { return b.name; }));
+    bankList.forEach(function (b) {
+      if (!b.groupId || b.groupCap == null) return;
+      var g = groupKeys[b.groupId];
+      if (!g) {
+        g = 'Protection group: ' + b.groupId;
+        while (names.has(g)) g = ' ' + g;
+        names.add(g); groupKeys[b.groupId] = g;
+      }
+      if (P.groupCaps[g] != null && P.groupCaps[g] !== b.groupCap) throw Error('Conflicting group caps');
+      P.groupCaps[g] = b.groupCap;
+    });
+    bankList.forEach(function (b) { if (b.groupId && groupKeys[b.groupId]) P.groupByBank[b.name] = groupKeys[b.groupId]; });
+    // the current account's bank, where every payout route ends: the one chosen, else the one bank named like a home bank
+    var namedHomes = bankList.filter(function (b) { return ['home bank', 'hausbank', 'bank0'].indexOf(String(b.name || '').trim().toLowerCase()) >= 0; });
+    var homeId = state.giroBankId || (namedHomes.length === 1 ? namedHomes[0].id : null);
     function bankName(r) { return bankById[r.bankId] ? bankById[r.bankId].name : String(r.bank || ''); }
     if (P.tax.on) {
       var k = num(state.tax.church) / 100;
@@ -396,8 +493,14 @@
       for (var t3 = 0; t3 < H; t3++) rates.push(Math.max(0, scenarioRate('fg', num(p.rate), t3, P.months[t3], scenario, { inverse: sortedRates[rank], ev: evShift }) + shift / 100));
       var denom = P.denom;
       var mx = num(p.max, 0) > 0 ? num(p.max) : 1e7;
-      var offsets=P.months.map(function(m){var maturity=monthAdd(firstBusinessDay(m.y,m.m),Math.round(num(p.term)));var release=settlementDate(maturity,p.bankId,num(p.procDays),bankById,homeId);return Math.max(0,ymIdx(release.y,release.m)-ymIdx(maturity.y,maturity.m));});
-      P.products.push({ releaseOffsets:offsets,
+      // a deposit placed on the first business day of a month matures `term` months later; releaseOffsets[t]: the months
+      // its money then takes to reach the current account (processing days and route), 0 when it arrives in the maturity month
+      var offsets = P.months.map(function (m) {
+        var maturity = monthAdd(firstBusinessDay(m.y, m.m), Math.round(num(p.term)));
+        var release = settlementDate(maturity, p.bankId, num(p.procDays), bankById, homeId);
+        return Math.max(0, ymIdx(release.y, release.m) - ymIdx(maturity.y, maturity.m));
+      });
+      P.products.push({ releaseOffsets: offsets,
         k: P.products.length, id: p.id, term: Math.round(num(p.term)), bank: bankName(p), label: String(p.label || ''), conv: ['annual','compound','quarterly'].includes(p.conv) ? p.conv : 'simple',
         min: Math.max(0, num(p.min)), max: mx, minU: Math.max(1, Math.ceil(Math.max(0, num(p.min)) / denom - 1e-9)), maxU: Math.floor(mx / denom + 1e-9),
         rate: rates, baseRate: num(p.rate)
@@ -407,11 +510,22 @@
     (state.existing || []).forEach(function (x) {
       var d = parseISO(x.maturity), amt = num(x.amount); if (!d || amt <= 0) return;
       var ti = Math.max(0, ymIdx(d.y, d.m) - idx0);
-      var pay=holdingPayout(x,ti);
-      if(x.startDate&&cmpDate(parseISO(x.startDate),parseISO(state.balanceAsOfDate)||sd)>0)throw Error('Existing contract opening follows snapshot: '+x.id);
-      var interim=[], release=settlementDate(d,x.bankId,num(x.procDays),bankById,homeId), releaseMonth=Math.max(0,ymIdx(release.y,release.m)-idx0);
-      if(x.startDate && x.conv==='annual') { var start=parseISO(x.startDate); for(var k=12;cmpDate(monthAdd(start,k),d)<0;k+=12){var a=monthAdd(start,k), m=ymIdx(a.y,a.m)-idx0;if(m>=0 && cmpDate(a,sd)>=0)interim.push({t:m,amount:Math.round(amt*num(x.rate))/100});} }
-      P.existing.push({ id: x.id, label: String(x.label || ''), type: x.type || 'festgeld', bank: bankName(x), amount: amt, rate: num(x.rate) / 100, t: releaseMonth, contractT:ti, date: d, releaseDate:release, final:pay.final, payoutMode:pay.mode, interim:interim, conv:x.conv||'simple' });
+      var pay = holdingPayout(x, ti);
+      if (x.startDate && cmpDate(parseISO(x.startDate), parseISO(state.balanceAsOfDate) || sd) > 0) throw Error('Existing contract opening follows snapshot: ' + x.id);
+      // t: the month the money reaches the current account; contractT: the month the holding matures
+      var release = settlementDate(d, x.bankId, num(x.procDays), bankById, homeId), releaseMonth = Math.max(0, ymIdx(release.y, release.m) - idx0);
+      // annual interest with a known opening date: each anniversary before maturity pays a coupon. One that falls on or
+      // after the start date but before the first whole month is booked in month 0, like every earlier flow.
+      var interim = [];
+      if (x.startDate && x.conv === 'annual') {
+        var opened = parseISO(x.startDate);
+        for (var k = 12; cmpDate(monthAdd(opened, k), d) < 0; k += 12) {
+          var a = monthAdd(opened, k);
+          if (cmpDate(a, sd) >= 0) interim.push({ t: Math.max(0, ymIdx(a.y, a.m) - idx0), amount: Math.round(amt * num(x.rate)) / 100 });
+        }
+      }
+      P.existing.push({ id: x.id, label: String(x.label || ''), type: x.type || 'festgeld', bank: bankName(x), amount: amt, rate: num(x.rate) / 100, t: releaseMonth, date: d,
+        contractT: ti, releaseDate: release, final: pay.final, finalInterest: pay.interest, payoutMode: pay.mode, interim: interim, conv: x.conv || 'simple' });
     });
     // pinned placements
     (state.pins || []).forEach(function (pn) {
@@ -431,7 +545,7 @@
     parseISO: parseISO, iso: iso, pad: pad, ymOf: ymOf, ymIdx: ymIdx, dow: dow, daysInMonth: daysInMonth, addDays: addDays, cmpDate: cmpDate,
     easter: easter, holidays: holidays, isBusinessDay: isBusinessDay, nextBusinessDay: nextBusinessDay, prevBusinessDay: prevBusinessDay,
     firstBusinessDay: firstBusinessDay, penultimateBusinessDay: penultimateBusinessDay,
-    settlementDate:settlementDate, holdingPayout: holdingPayout, SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi,
+    settlementDate: settlementDate, holdingPayout: holdingPayout, SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi,
     syncBanks: syncBanks, bankCatalogue: bankCatalogue, isLegacyRates: isLegacyRates, legacyRatesCatalogue: legacyRatesCatalogue, holdingsJSON: holdingsJSON, importHoldings: importHoldings, importBankCatalogue: importBankCatalogue, bankLimit: bankLimit, capKeysFor: capKeysFor, hasBankCaps: hasBankCaps
   };
 })(typeof self !== 'undefined' ? self : globalThis);

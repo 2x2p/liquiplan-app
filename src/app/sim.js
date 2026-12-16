@@ -22,14 +22,19 @@
     if(P.creditMonths)res.uncredited=new Float64Array(H);
     // holdings that already exist at the start
     P.existing.forEach(function (x) {
-      var tr = { kind: 'existing', label: x.label, bank: x.bank, start: 0, term: x.t, due: x.t, amount: x.amount, principal: x.amount, rate: x.rate, conv: x.conv, final: x.final, payoutMode:x.payoutMode, contractT:x.contractT, interim:x.interim, k: -1, interest: 0, payout: 0, open: true, id: x.id };
+      var tr = { kind: 'existing', label: x.label, bank: x.bank, start: 0, term: x.t, due: x.t, amount: x.amount, principal: x.amount, rate: x.rate, conv: x.conv, k: -1, interest: 0, payout: 0, open: true, id: x.id,
+        final: x.final, finalInterest: x.finalInterest, payoutMode: x.payoutMode, contractT: x.contractT, interim: x.interim };
       active.push(tr); res.tranches.push(tr);
     });
     var allOK = true;
     for (t = 0; t < H; t++) {
       // 1) Tagesgeld interest on last month's closing liquidity
       var iTG = Math.max(0, liq) * P.rTG[t] / 12;
-      if(P.creditMonths){uncredited+=iTG;iTG=P.creditMonths[t]?uncredited:0;if(P.creditMonths[t])uncredited=0;res.uncredited[t]=uncredited;}
+      if (P.creditMonths) { // with a credit schedule the interest is collected and credited in a credit month only
+        uncredited += iTG; iTG = P.creditMonths[t] ? uncredited : 0;
+        if (P.creditMonths[t]) uncredited = 0;
+        res.uncredited[t] = uncredited;
+      }
       liq += iTG; taxableYTD += iTG; res.intTG[t] = iTG;
       // 2) tranche events at the start of the month
       var mat = 0, iFG = 0, cashIn = 0, realized=iTG;
@@ -37,19 +42,23 @@
         var tr = active[i]; if (!tr.open) continue;
         var age = t - tr.start;
         if (tr.kind === 'existing') {
-          (tr.interim||[]).forEach(function(e){if(e.t===t){tr.interest+=e.amount;tr.payout+=e.amount;liq+=e.amount;cashIn+=e.amount;iFG+=e.amount;taxableYTD+=e.amount;realized+=e.amount;}});
-          if (t === tr.due) { var ie = tr.payoutMode==='legacy'?tr.amount*tr.rate*(tr.contractT??tr.due)/12:tr.final-tr.amount; tr.interest += ie; tr.payout += tr.final; liq += tr.final; mat += tr.final; cashIn += tr.final; iFG += ie; taxableYTD += ie; realized+=ie; tr.open = false; }
+          for (var e = 0; e < (tr.interim || []).length; e++) { // annual coupons of a holding with a known opening date
+            var cp = tr.interim[e]; if (cp.t !== t) continue;
+            tr.interest += cp.amount; tr.payout += cp.amount; liq += cp.amount; cashIn += cp.amount; iFG += cp.amount; taxableYTD += cp.amount; realized += cp.amount;
+          }
+          // the payout reaches the current account in month `due` (after processing days and the route)
+          if (t === tr.due) { var ie = tr.finalInterest; tr.interest += ie; tr.payout += tr.final; liq += tr.final; mat += tr.final; cashIn += tr.final; iFG += ie; taxableYTD += ie; realized += ie; tr.open = false; }
           continue;
         }
-        if (t === tr.due) { // final cash available
-          var lastYears = Math.floor((tr.term - 1) / 12), stub = tr.term - 12 * lastYears, fin;
-          if(tr.conv==='quarterly') stub=tr.term-3*Math.floor((tr.term-1)/3);
+        var period = tr.conv === 'quarterly' ? 3 : 12;
+        if (t === tr.due) { // maturity: the money reaches the current account `due - start - term` months after the term ends
+          var lastPeriods = Math.floor((tr.term - 1) / period), stub = tr.term - period * lastPeriods, fin;
           if (tr.conv === 'simple') fin = tr.amount * tr.rate * tr.term / 12; else fin = tr.principal * tr.rate * stub / 12;
           tr.interest += fin; iFG += fin; taxableYTD += fin;
-          var cash = tr.principal + fin;realized+=cash-tr.amount; tr.payout += cash; liq += cash; mat += cash; cashIn += cash; tr.open = false;
-        } else if (age > 0 && age < tr.term && age % (tr.conv==='quarterly'?3:12) === 0 && tr.conv !== 'simple') { // anniversary
-          var ia = tr.principal * tr.rate / (tr.conv==='quarterly'?4:1); tr.interest += ia; iFG += ia; taxableYTD += ia;
-          if (tr.conv === 'annual') { realized+=ia; liq += ia; tr.payout += ia; cashIn += ia; } else tr.principal += ia;
+          var cash = tr.principal + fin; realized += cash - tr.amount; tr.payout += cash; liq += cash; mat += cash; cashIn += cash; tr.open = false;
+        } else if (age > 0 && age < tr.term && age % period === 0 && tr.conv !== 'simple') { // anniversary (each quarter for quarterly)
+          var ia = tr.conv === 'quarterly' ? tr.principal * tr.rate / 4 : tr.principal * tr.rate; tr.interest += ia; iFG += ia; taxableYTD += ia;
+          if (tr.conv === 'annual') { realized += ia; liq += ia; tr.payout += ia; cashIn += ia; } else tr.principal += ia;
         }
       }
       // 3) one-off and recurring flows of the month
@@ -59,7 +68,7 @@
       if (opts.policy) { var spare = liq - mat; for (i = 1; i < P.lead; i++) if (t - i >= 0) spare -= res.matPay[t - i]; if (P.lead === 0) spare = liq; todays = todays.concat(opts.policy(t, spare, P) || []); }
       for (i = 0; i < todays.length; i++) {
         var p = todays[i], pr = P.products[p.k];
-        var nt = { kind: 'new', pinned: !!p.pinned, pinId: p.pinId, bank: pr.bank, start: t, term: pr.term, due: t + pr.term + ((pr.releaseOffsets||[])[t]||0), amount: p.amount, principal: p.amount, rate: pr.rate[t], conv: pr.conv, k: p.k, interest: 0, payout: 0, open: true };
+        var nt = { kind: 'new', pinned: !!p.pinned, pinId: p.pinId, bank: pr.bank, start: t, term: pr.term, due: t + pr.term + ((pr.releaseOffsets || [])[t] || 0), amount: p.amount, principal: p.amount, rate: pr.rate[t], conv: pr.conv, k: p.k, interest: 0, payout: 0, open: true };
         liq -= p.amount; res.place[t] += p.amount; active.push(nt); res.tranches.push(nt);
       }
       // 5) tax: settled once a year in December on the interest above the allowance
@@ -135,7 +144,11 @@
     if (LP.core.hasBankCaps(P)) {
       var byBank = Object.create(null), fresh = Object.create(null);
       sim.tranches.forEach(function (tr) {
-        LP.core.capKeysFor(P,tr.bank).forEach(function(name){var arr=byBank[name]=byBank[name]||new Float64Array(P.H),fr=fresh[name]=fresh[name]||new Float64Array(P.H);for(var t=tr.start;t<Math.min(P.H,tr.due);t++){arr[t]+=tr.amount;if(tr.kind==='new'&&!tr.pinned)fr[t]+=tr.amount;}});
+        // a deposit counts towards its bank's limit and its protection group's, until its money has left the bank
+        LP.core.capKeysFor(P, tr.bank).forEach(function (name) {
+          var arr = byBank[name] = byBank[name] || new Float64Array(P.H), fr = fresh[name] = fresh[name] || new Float64Array(P.H);
+          for (var t = tr.start; t < Math.min(P.H, tr.due); t++) { arr[t] += tr.amount; if (tr.kind === 'new' && !tr.pinned) fr[t] += tr.amount; }
+        });
       });
       Object.keys(byBank).forEach(function (b) { var cap = LP.core.bankLimit(P, b); if (cap === null) return; for (var t = 0; t <= result.T; t++) if (fresh[b][t] > 0.01 && byBank[b][t] > cap + 0.01) { errors.push({ code: 'bankcap', bank: b, t: t, amount: byBank[b][t] }); break; } });
     }
