@@ -171,6 +171,28 @@ test('holdings export and restore preserves contracts, keeps catalogue and plann
   const restored=C.importHoldings(other,h); assert.equal(restored.giro,s.giro); assert.equal(restored.need,900); assert.equal(restored.products[0].rate,9); assert.deepEqual(plain(restored.existing),plain(s.existing));
   const bad=copy(h);bad.existing[0].maturity='2027-02-31';assert.throws(()=>C.importHoldings(other,bad),/Invalid/);
 });
+test('the bank of the current account: in the holdings file as tgBankId is, checked against the banks, restored or cleared',()=>{
+  const s=LP.presets.demo(); s.giroBankId='demo-d';
+  const h=C.holdingsJSON(s); assert.equal(h.giroBankId,'demo-d'); assert.ok(h.banks.some(b=>b.id==='demo-d'&&b.name==='Bank D'),'its bank travels with the file');
+  const other=copy(s); delete other.giroBankId;
+  assert.equal(C.importHoldings(other,h).giroBankId,'demo-d','restored');
+  const none=C.holdingsJSON(other); assert.equal(none.giroBankId,null); assert.equal(none.banks.some(b=>b.id==='demo-d'),false,'no bank without a reason');
+  assert.equal('giroBankId' in C.importHoldings(s,none),false,'null clears it');
+  const old=copy(none); delete old.giroBankId; assert.equal('giroBankId' in C.importHoldings(s,old),false,'a file without the field: not assigned');
+  const bad=copy(h); bad.banks=bad.banks.filter(b=>b.id!=='demo-d'); assert.throws(()=>C.importHoldings(other,bad),e=>e.code==='holdGiroBank');
+  const t=copy(s); t.giroBankId='nowhere'; assert.throws(()=>C.syncBanks(t),e=>e.code==='giroBankUnknown');
+  const cat=C.bankCatalogue(s); cat.banks=cat.banks.filter(b=>b.id!=='demo-d'); cat.products=cat.products.filter(p=>p.bankId!=='demo-d');
+  assert.throws(()=>C.importBankCatalogue(s,cat,'replace'),e=>e.code==='orphanGiroBank');
+});
+test('holdings and catalogue files: processing days and opening dates the plan cannot read are refused at import',()=>{
+  const s=LP.presets.demo(), h=C.holdingsJSON(s);
+  for(const [field,value] of [['procDays',2.5],['procDays',366],['startDate','2026-03'],['startDate','2027-05-01']]){
+    const bad=copy(h); bad.existing[0][field]=value; assert.throws(()=>C.importHoldings(s,bad),e=>e.code==='holdInvalid',field+' '+value);
+  }
+  const ok=copy(h); ok.existing[0].startDate='2026-04-15'; ok.existing[0].procDays=3; assert.equal(C.importHoldings(s,ok).existing[0].startDate,'2026-04-15');
+  const cat=C.bankCatalogue(s); cat.products[0].procDays=1.5; assert.throws(()=>C.importBankCatalogue(s,cat,'merge'),e=>e.code==='catTerms');
+  const credit=copy(h); credit.payoutFrequency='WEEKLY'; assert.throws(()=>C.importHoldings(s,credit),e=>e.code==='holdCredit');
+});
 test('demo naive benchmark is not a cap-compliant strategy',()=>{
   const p=C.prepare(LP.presets.demo()), n=S.naive(p);
   const placements=n.tranches.filter(x=>x.kind==='new').map(x=>({t:x.start,k:x.k,amount:x.amount}));
