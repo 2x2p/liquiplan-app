@@ -5,7 +5,10 @@
      y[j]  = 1 if candidate j is used (only for minimum amounts, MILP)
      q[y]  = taxable interest of calendar year y above the allowance
      z     = slack of the first month after T* (stage 4)
-   Balance: s[t] = s[t-1](1+rTG/12) + net[t] + payouts[t] - placements[t] - tax[t]            */
+     a[t], i[t] = overnight interest carried / credited (only with a credit schedule, P.creditMonths)
+   Balance: s[t] = s[t-1](1+rTG/12) + net[t] + payouts[t] - placements[t] - tax[t]
+   (with a credit schedule: s[t] = s[t-1] + i[t] + ...). A payout counts in the month its money reaches the current
+   account: for existing holdings P.existing[].t, for products term + releaseOffsets[tau] months after placement. */
 (function (root) {
   'use strict';
   var LP = root.LP = root.LP || {};
