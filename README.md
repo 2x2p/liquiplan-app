@@ -7,7 +7,7 @@ A single-file web app that answers one question: **how long will my money safely
 **[▶ Open the app](https://julianhilgemann.github.io/liquiplan-app/)** · nothing to install, no account, everything runs in your browser.
 
 <!-- changelog:version (written by `node scripts/changelog.mjs` from src/app/i18n/changelog.js: edit that file, not these lines) -->
-**Version 1.6** · 9 December 2026 · [What's new](#whats-new)
+**Version 1.7** · 17 December 2026 · [What's new](#whats-new)
 <!-- /changelog:version -->
 
 ![Overview: KPIs, input panel and the liquidity chart](docs/screenshots/overview.png)
@@ -34,6 +34,24 @@ A single-file web app that answers one question: **how long will my money safely
 ## What's new
 
 <!-- changelog:latest (written by `node scripts/changelog.mjs` from src/app/i18n/changelog.js: edit that file, not these lines) -->
+### 1.7 · Two calculation methods
+
+*17 December 2026*
+
+- **New:** A second calculation method: next to the optimiser there is FIFORev, a method by a second author, as an experimental alternative. The selector “Method” in the toolbar decides what “Optimise” calculates with. FIFORev plans by the day and by account with fixed rules: it works backwards from each withdrawal, covers it with the deposit that matures just in time, and then books the whole plan day by day to the cent. The action list then gives dated instructions between named accounts: placement, maturity, transfer, withdrawal, top-up and closure. The optimiser remains the default.
+- **New:** Compare both methods: “Compare both (experimental)” calculates the same plan with both, one after the other or at the same time. Afterwards “Result shown” switches between the plans without recalculating, and “Details & comparison” puts them side by side: months secured, interest credited up to the last month both cover, number of new deposits and calculation time. One rule applies to both: a month is secured when every payment was made and the liquidity at month end reaches at least the buffer. FIFORev’s own count, which does not require the buffer, has a row of its own. In the Demo Scenario the optimiser reaches 52 months, FIFORev 51 (own count 53).
+- **New:** Notes and refusals from FIFORev in plain words: when a plan from FIFORev carries a note, for instance because the home bank holds more than its limit for a time, the status reads “verified, with notes”, and a box above the key figures names the bank, the amount, the limit and the period. FIFORev cannot calculate plans with tax, pinned tranches, a maximum number of new deposits, the search without a time limit or an overridden minimum liquidity; a box then names each reason, and in a comparison the optimiser’s result appears alone. Step by step and both spreadsheets are available for the optimiser’s plans only.
+- **New:** Processing days now count: the “processing days after maturity” of a deposit or a product used to be stored but not calculated. Now a deposit’s money is available only after these days and its bank’s transfer days. The optimiser works in whole months: money that arrives in the following month counts there; interest still runs only to the maturity, and the deposit counts towards its bank’s limit until then. Example: due on 29 April with 3 processing days, available on 4 May. Plans in which such a delay crosses the end of a month can change as a result; all other plans stay as they are. For the plans concerned the Excel file is not available for now.
+- **New:** New inputs, all optional: the “Current-account bank” next to the balance; for overnight money the group “Overnight money: access and interest credit” with the access day, the next interest credit, the credit frequency and a notice period; per bank under “Transfer route and protection group (optional)” a reference bank, incoming and outgoing days, the way days are counted and a protection group with a shared limit; per existing deposit under “Contract and payout (optional)” the contract opening, the interest convention, the final payout and processing days. In addition there is the interest convention “compounding, quarterly”. While the credit frequency reads “Not set”, the optimiser credits interest monthly as before.
+- **New:** The result as a file: “Export / import” → “Export result (JSON)” saves the calculated result, of both methods after a comparison. Like the plan file, it contains every amount of the plan.
+- **Improved:** Entries that cannot be calculated with are refused at the field with a reason; the previous value stays. This covers days outside 0 to 365 or with decimals, a reference bank that leads back in a circle, and a contract opening that is not before the maturity or lies after the start date. A product’s processing days used to be rounded without notice.
+- **Improved:** Scenario comparison: when rows are missing, for instance after a cancelled run, “Calculate the missing scenarios” calculates only those. With the optimiser alone the scenarios are compared automatically as before; when FIFORev takes part, only if “Compare rate scenarios” is ticked, because each scenario is then another run per method.
+- **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused with a reason.
+- **Improved:** Toolbar: on screens up to 1,600 pixels wide the subtitle is dropped and “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row.
+
+<details>
+<summary>Before that: 1.6 and 1.5</summary>
+
 ### 1.6 · Banks and products
 
 *9 December 2026*
@@ -49,9 +67,6 @@ A single-file web app that answers one question: **how long will my money safely
 - **Fixed:** A saved plan that the app cannot read is no longer overwritten: it is set aside, and the start screen says so and offers to save it as a file.
 - **Fixed:** With the limit per bank switched on, the optimisation stopped when a bank had a name such as “constructor”.
 
-<details>
-<summary>Before that: 1.5 and 1.4.2</summary>
-
 ### 1.5 · Few deposits and a search without a time limit
 
 *24 November 2026*
@@ -60,15 +75,9 @@ A single-file web app that answers one question: **how long will my money safely
 - **New:** Search on without a time limit: if wanted, the optimiser keeps searching after the usual plan, in rounds with ever larger budgets, until no better plan is possible. The dialog shows the round, the search nodes and the best plan so far; “Stop and keep this plan” ends the search and keeps it.
 - **Improved:** Step by step, the self-test, the methodology and the handbook know both settings. The inputs group “Solver and baseline” is now called “Optimisation and baseline”.
 
-### 1.4.2 · Handbook: gap above the search closed
-
-*24 November 2026*
-
-- **Fixed:** Handbook: a hairline gap remained between the title and the search, and the chapter’s text showed through it while scrolling. The title and the search now meet without a gap.
-
 </details>
 
-All 9 releases since 1.0 (14 November 2026): [CHANGELOG.md](CHANGELOG.md).
+All 10 releases since 1.0 (14 November 2026): [CHANGELOG.md](CHANGELOG.md).
 <!-- /changelog:latest -->
 
 ## FIFORev integration (FRE 0.8a)
