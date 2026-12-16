@@ -31,7 +31,7 @@ details.grp > summary:hover { background: var(--surface-2); }
 .bim-editor .bim-fold .bim-fold { background: var(--surface-2); }
 @media (max-width: 360px) { .bim-editor .f2 { grid-template-columns: minmax(0, 1fr); } }
 /* a refused entry: the message right below the field, which keeps its previous value (inputs are flagged in controls.css) */
-.f-err { font-size: 12.5px; line-height: 1.4; color: var(--crit); }
+.f-err, .f > span.f-err { font-size: 12.5px; font-weight: 400; line-height: 1.4; color: var(--crit); -webkit-hyphens: manual; hyphens: manual; }
 select[aria-invalid="true"] { border-color: var(--crit); background-color: var(--crit-bg); }
 /* the closed sub-fold of a bank (transfer route, protection group) and of a holding (contract and payout) */
 .bim-editor .bim-fold.bim-more { border-style: dashed; background: transparent; }

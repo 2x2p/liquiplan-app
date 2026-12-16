@@ -45,9 +45,9 @@
   // processing, transfer and notice days: whole days from 0 to 365, as both calculations require
   A.validDays = function (v) { return typeof v === 'number' && isFinite(v) && Math.round(v) === v && v >= 0 && v <= 365; };
   // a number field of days: `get` reads the stored value, `set` stores a valid one; anything else is refused at the field
-  A.daysInput = function (o) { // o: { id, value, blank, get(), set(v) }
-    var inp = A.numField({ id: o.id, value: o.value, blank: o.blank, empty: 0 }, function (v) {
-      if (!A.validDays(v)) { var was = o.get(); A.refuse(inp, t('fre_badDays', { v: A.numStr(v) }), was ? A.numStr(was) : ''); return; }
+  A.daysInput = function (o) { // o: { id, value, get(), set(v), zeroBlank (0 is shown as an empty field, as in the wizard) }
+    var inp = A.numField({ id: o.id, value: o.value, blank: o.zeroBlank && !+o.value, empty: 0 }, function (v) {
+      if (!A.validDays(v)) { var was = +o.get() || 0; A.refuse(inp, t('fre_badDays', { v: A.numStr(v) }), o.zeroBlank && !was ? '' : A.numStr(was)); return; }
       A.accept(inp); o.set(v);
     });
     inp.setAttribute('inputmode', 'numeric'); return inp;

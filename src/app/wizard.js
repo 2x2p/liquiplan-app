@@ -97,7 +97,7 @@
       A.accept(payout); change(function () { if (v == null) delete r.maturityValue; else r.maturityValue = v; });
     });
     payout.setAttribute('inputmode', 'decimal');
-    var proc = A.daysInput({ id: 'wq08c' + i, value: r.procDays, blank: !+r.procDays, get: function () { return r.procDays; }, set: function (v) { change(function () { r.procDays = v; }); } });
+    var proc = A.daysInput({ id: 'wq08c' + i, value: r.procDays, zeroBlank: true, get: function () { return r.procDays; }, set: function (v) { change(function () { r.procDays = v; }); } });
     proc.placeholder = '3';
     var d = el('details', { class: 'wiz-more', open: open }, el('summary', { text: t('fre_holdMore') }),
       q('', t('fre_opening'), opening, t('fre_openingHint')),
