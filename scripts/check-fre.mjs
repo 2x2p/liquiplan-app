@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // FRE 0.8a targeted offline regression gate. No production dependencies.
+// A quick run of FIFORev's own suites only, in Chromium with the network blocked. It is not the release gate:
+// node scripts/check.mjs runs these same Node and browser suites too (with --browser=all in Chromium, Firefox and
+// WebKit), together with the live libraries, the plan baselines of both methods (scripts/baseline.json), the comparison
+// run and the layout checks. This script must keep passing on its own.
 // npm install -g playwright; npx playwright install chromium
 // Optional: PLAYWRIGHT_MODULE=/absolute/path/to/playwright
 // CHROMIUM_EXECUTABLE=/path/to/system/chromium

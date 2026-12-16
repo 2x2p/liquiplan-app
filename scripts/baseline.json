@@ -1,5 +1,39 @@
 {
   "note": "T* and a digest (FNV-1a of JSON.stringify(res.placements)) per example under its default rate scenario, solved with HiGHS; \"+maxN\" is the same example with at most N new deposits. Rewrite with: node scripts/check.mjs --update-baseline",
+  "fifo": {
+    "note": "FIFORev (#freEngine \"fifo\") per example under its default rate scenario: T* by the app's rule (view.sim.Tstar), FIFORev's own count of months (nativeRunway), new deposits, the digest of res.placements as above and the realised interest up to T* in cents; \"refused\" lists the blocking issues of an example FIFORev does not plan. The same in every browser.",
+    "presets": {
+      "g": {
+        "rateScenario": "events",
+        "Tstar": 31,
+        "nativeRunway": 32,
+        "placements": 22,
+        "digest": "bb2fbb85",
+        "interestCents": 155864
+      },
+      "demo": {
+        "rateScenario": "events",
+        "Tstar": 50,
+        "nativeRunway": 53,
+        "placements": 37,
+        "digest": "71ca7e44",
+        "interestCents": 424420
+      },
+      "ruhestand": {
+        "refused": [
+          "tax"
+        ]
+      },
+      "zinsfalle": {
+        "rateScenario": "events",
+        "Tstar": 31,
+        "nativeRunway": 32,
+        "placements": 22,
+        "digest": "bb2fbb85",
+        "interestCents": 155864
+      }
+    }
+  },
   "presets": {
     "g": {
       "rateScenario": "events",
@@ -28,6 +62,13 @@
       "T": 50,
       "placements": 6,
       "digest": "9cd0c8c7"
+    },
+    "demo+proc3": {
+      "rateScenario": "events",
+      "Tstar": 51,
+      "T": 51,
+      "placements": 21,
+      "digest": "7236a380"
     },
     "ruhestand": {
       "rateScenario": "current",
