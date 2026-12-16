@@ -1,5 +1,7 @@
 # FIFORev integration — FRE 0.8a
 
+> **Status in Liquiplan 1.7.** This is the contributor’s record of the integration as it was proposed (FRE 0.8a), kept as written. The released app differs in a few places: the selector is called *Method* with the entries *Optimiser (MILP)*, *FIFORev (experimental)* and *Compare both (experimental)*; the headline of both methods is counted by one rule, with FIFORev’s own count in a row of its own; the rate scenarios are compared automatically when the optimiser runs alone; every text is in German and English; and processing days and transfer routes now count in the optimiser too, which is a change to its plans and is listed in the changelog. The current description is in the README under [Two calculation methods](../README.md#two-calculation-methods) and [The second method: FIFORev](../README.md#11-the-second-method-fiforev).
+
 This document describes the proposed integration of FIFORev v35.3 into LiquiPlan 1.6.
 FRE 0.8a is the tested integration revision, not a new LiquiPlan release number.
 The experimental FRE 0.9 month-end floor changes are deliberately excluded.

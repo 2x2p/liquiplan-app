@@ -1,5 +1,7 @@
 # FRE 0.8a — final verified contract consolidation
 
+> **Status in Liquiplan 1.7.** This is the contributor’s record of the integration as it was proposed (FRE 0.8a), kept as written. The released app differs in a few places: the selector is called *Method* with the entries *Optimiser (MILP)*, *FIFORev (experimental)* and *Compare both (experimental)*; the headline of both methods is counted by one rule, with FIFORev’s own count in a row of its own; the rate scenarios are compared automatically when the optimiser runs alone; every text is in German and English; and processing days and transfer routes now count in the optimiser too, which is a change to its plans and is listed in the changelog. The check counts below are those of the proposal; the current ones are in `scripts/check.mjs`. The current description is in the README under [Two calculation methods](../README.md#two-calculation-methods) and [The second method: FIFORev](../README.md#11-the-second-method-fiforev).
+
 Cumulative revision of FRE 0.8 (FIFORev v35.3 maintenance fix). MILP, the shared financial core, presets, result projection and export format are unchanged. This is a calculation change, not a display-only aggregation.
 
 ## Consolidation
