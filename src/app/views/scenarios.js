@@ -17,7 +17,7 @@
     syncCompareButton();
     var v = A.view, leg = $('scenLegend'), tb = $('scenTable'); leg.innerHTML = ''; tb.innerHTML = '';
     var cols = [['leg_opt', '--c-opt'], ['leg_tg', '--c-tg'], ['leg_naive', '--c-naive']];
-    cols.forEach(function (c) { leg.appendChild(el('span', { html: '<i style="background:' + A.css(c[1]) + '"></i>' + esc(t(c[0])) })); });
+    cols.forEach(function (c) { leg.appendChild(el('span', { html: '<i style="background:' + A.css(c[1]) + '"></i>' + esc(V.planLabel(c[0])) })); });
     var ch = chart('chartScen');
     if (!v) { if (ch) ch.clear(); return; }
     var head = el('tr', null, [t('sc_col'), t('sc_T'), t('sc_Ttg'), t('sc_Tnv'), t('sc_int'), t('sc_gTG'), t('sc_gNv')].map(function (h, i) { return el('th', { class: i ? '' : 'l', text: h }); }));
@@ -44,7 +44,7 @@
       yAxis: Object.assign({ type: 'category', data: names, inverse: true }, ax, { splitLine: { show: false }, axisLabel: Object.assign({}, ax.axisLabel, { width: 120, overflow: 'break', color: A.css('--ink-2') }) }),
       xAxis: Object.assign({ type: 'value', name: t('monthsAxis'), nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: A.css('--muted'), fontSize: 11 } }, ax, { axisLine: { show: false } }),
       tooltip: Object.assign({ trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: function (ps) { return '<strong>' + esc(ps[0].name) + '</strong>' + ps.map(function (q) { return '<br>' + sw(q.color) + esc(q.seriesName) + ': ' + (q.value == null ? '…' : q.value + ' M'); }).join(''); } }, tipStyle()),
-      series: cols.map(function (c, i) { return { name: t(c[0]), type: 'bar', data: d[i], barMaxWidth: 14, barGap: '25%', itemStyle: { color: A.css(c[1]), borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', color: A.css('--ink-2'), fontSize: 11, formatter: function (q) { return q.value == null ? '' : q.value + ' M'; } } }; })
+      series: cols.map(function (c, i) { return { name: V.planLabel(c[0]), type: 'bar', data: d[i], barMaxWidth: 14, barGap: '25%', itemStyle: { color: A.css(c[1]), borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', color: A.css('--ink-2'), fontSize: 11, formatter: function (q) { return q.value == null ? '' : q.value + ' M'; } } }; })
     }, true);
   }
 

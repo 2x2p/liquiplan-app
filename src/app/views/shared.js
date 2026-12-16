@@ -69,4 +69,6 @@
   V.charts = charts; V.hasData = hasData; V.mLabel = mLabel; V.bucketOf = bucketOf; V.SERIES = SERIES; V.chart = chart; V.axisStyle = axisStyle;
   V.tipStyle = tipStyle; V.compact = compact; V.sw = sw; V.solverNote = solverNote; V.gridNote = gridNote; V.toggleLegend = toggleLegend;
   V.depName = depName; V.trancheBank = trancheBank;
+  // the plan on screen in legends and cards: "Optimiert" for the optimiser's, the method's name for a plan from FIFORev
+  V.planLabel = function (key) { return key === 'leg_opt' && A.view && A.view.engine === 'fifo' ? A.t('fre_nameFifo') : A.t(key); };
 })();

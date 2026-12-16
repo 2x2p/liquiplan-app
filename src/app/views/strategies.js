@@ -10,7 +10,7 @@
     var v = A.view, box = $('strats'); box.innerHTML = '';
     $('strLiq').setAttribute('aria-pressed', strat.mode === 'liq'); $('strTot').setAttribute('aria-pressed', strat.mode === 'tot');
     $('strLiq').onclick = function () { strat.mode = 'liq'; renderStrat(); }; $('strTot').onclick = function () { strat.mode = 'tot'; renderStrat(); };
-    var items = STRATS.map(function (s) { return { key: s[0], name: t(s[1]), color: A.css(s[2]), mark: 'line' }; });
+    var items = STRATS.map(function (s) { return { key: s[0], name: V.planLabel(s[1]), color: A.css(s[2]), mark: 'line' }; });
     if (strat.mode === 'liq') items.push({ key: 'floor', name: t('seriesFloor'), color: A.css('--ink'), mark: 'dash' });
     var legendOpt = toggleLegend($('strLegend'), 'chartStrat', items, stratOff);
     var P = v && v.P, sims = v ? { opt: v.sim, tg: v.base.tg, nv: v.base.naive } : null, desc = {};
@@ -26,7 +26,7 @@
       var big = !sm ? '–' : T < 0 ? t('k_months', { n: 0 }) : (T >= H - 1 ? '≥ ' : '') + t('k_months', { n: T + 1 });
       var reach = !sm ? '' : T < 0 ? t('k_none') : t('str_reach') + ' ' + (T >= H - 1 ? '≥ ' : '') + mLabel(P, T, true);
       box.appendChild(el('div', { class: 'strat' },
-        el('div', { class: 'strat-h' }, el('i', { style: 'border-top-color:' + A.css(s[2]) }), el('span', { text: t(s[1]) })),
+        el('div', { class: 'strat-h' }, el('i', { style: 'border-top-color:' + A.css(s[2]) }), el('span', { text: V.planLabel(s[1]) })),
         el('div', { class: 'strat-big', text: big }),
         el('div', { class: 'strat-sub', text: reach || ' ' }),
         el('div', { class: 'strat-k' }, el('span', { text: t('str_int') }), el('strong', { text: sm ? A.eur(sm.interestToT) : '–' })),
@@ -48,7 +48,7 @@
     var step = top > 50000 ? 10000 : 5000, yMin = low < -0.5 * top ? -Math.ceil(0.5 * top / step) * step : null;
     var series = STRATS.map(function (s, si) {
       var c = A.css(s[2]), fs = sims[s[0]].firstShort;
-      return { name: t(s[1]), type: 'line', symbol: 'none', data: data[s[0]], z: 4 - si, lineStyle: { width: 2, color: c, cap: 'round', join: 'round' }, itemStyle: { color: c }, emphasis: { disabled: true },
+      return { name: V.planLabel(s[1]), type: 'line', symbol: 'none', data: data[s[0]], z: 4 - si, lineStyle: { width: 2, color: c, cap: 'round', join: 'round' }, itemStyle: { color: c }, emphasis: { disabled: true },
         markPoint: fs >= 0 ? { silent: true, symbol: 'circle', symbolSize: 10, itemStyle: { color: c, borderColor: surface, borderWidth: 2 }, label: { show: false }, data: [{ coord: [fs + 1, data[s[0]][fs + 1]] }] } : undefined };
     });
     if (!tot) series.push({ name: t('seriesFloor'), type: 'line', symbol: 'none', data: floor, step: 'end', lineStyle: { width: 2, type: 'dashed', color: A.css('--ink') }, itemStyle: { color: A.css('--ink') }, z: 5 });
@@ -59,7 +59,7 @@
       tooltip: Object.assign({ trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: A.css('--muted') } }, formatter: function (ps) {
         var idx = ps[0].dataIndex, tt = idx - 1, html = '<strong>' + esc(x[idx]) + '</strong>';
         STRATS.forEach(function (s) { if (stratOff[s[0]]) return; var sm = sims[s[0]], bad = tt >= 0 && !sm.ok[tt];
-          html += '<br>' + sw(A.css(s[2])) + '<span style="color:' + A.css('--ink-2') + '">' + esc(t(s[1])) + (bad ? ' · ' + esc(t('shortfall')) : '') + '</span><strong style="float:right;margin-left:16px">' + A.eur(data[s[0]][idx]) + '</strong>'; });
+          html += '<br>' + sw(A.css(s[2])) + '<span style="color:' + A.css('--ink-2') + '">' + esc(V.planLabel(s[1])) + (bad ? ' · ' + esc(t('shortfall')) : '') + '</span><strong style="float:right;margin-left:16px">' + A.eur(data[s[0]][idx]) + '</strong>'; });
         if (!tot && tt >= 0 && !stratOff.floor) html += '<br><span style="color:' + A.css('--ink-2') + '">' + esc(t('seriesFloor')) + ': ' + A.eur(P.floor[tt]) + '</span>';
         return html;
       } }, tipStyle()),
