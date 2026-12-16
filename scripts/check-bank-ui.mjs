@@ -24,7 +24,7 @@ export function bankUiSmoke() {
     const editor=document.querySelector('#wizBody .bim-editor');if(!editor)throw new Error('Missing bank editor');
     check('distinct bank/product operation labels',editor.textContent.includes('Duplicate bank')&&editor.textContent.includes('Duplicate product')&&editor.textContent.includes('Remove bank')&&editor.textContent.includes('Remove product'));
     $('langDe').click();check('German bank operations translated',document.querySelector('#wizBody .bim-editor').textContent.includes('Bank duplizieren')&&document.querySelector('#wizBody .bim-editor').textContent.includes('Produkt duplizieren'));
-    A.wizard.hide();check('same bank hierarchy in main drawer',document.querySelectorAll('#side .bim-editor details[data-bim-key^="b:"]').length===5);
+    A.wizard.hide();check('same bank hierarchy in main drawer',document.querySelectorAll('#side .bim-editor details[data-bim-key^="b:"]:not(.bim-more)').length===5);
   } catch(e) {results.push({name:String(e.message||e),ok:false});}
   finally {window.confirm=confirm; if($('modal').classList.contains('open'))close();A.wizard.hide();A.applyState(orig);A.state.wizDone=orig.wizDone;$(lang==='en'?'langEn':'langDe').click();A.markStale();}
   return results;

@@ -49,7 +49,16 @@
 .wiz-foot { display: flex; justify-content: space-between; gap: 8px; }
 .wiz-foot .btn { min-width: 112px; }
 .wiz-json textarea { min-height: 260px; }
+/* a holding's contract: a closed sub-fold at the end of its card */
+.wiz-more { border-top: 1px solid var(--line-2); }
+.wiz-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+.wiz-more > summary::-webkit-details-marker { display: none; }
+.wiz-more > summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px 0 4px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(-45deg); }
+.wiz-more[open] > summary::before { transform: rotate(45deg); margin-top: -4px; }
+/* under the field: a refused entry's message, and which bank counts as the current-account bank while none is chosen */
+.q > .f-err, .q > p[data-giro-guess] { grid-column: 2; margin: 0; }
 @media (max-width: 720px) {
+  .q > .f-err, .q > p[data-giro-guess] { grid-column: 1; }
   .wizard { padding: 16px 16px 32px; gap: 14px; }
   .wiz-head h2 { font-size: 22px; }
   .wiz-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }

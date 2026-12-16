@@ -30,3 +30,13 @@ details.grp > summary:hover { background: var(--surface-2); }
 .bim-editor .f2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bim-editor .bim-fold .bim-fold { background: var(--surface-2); }
 @media (max-width: 360px) { .bim-editor .f2 { grid-template-columns: minmax(0, 1fr); } }
+/* a refused entry: the message right below the field, which keeps its previous value (inputs are flagged in controls.css) */
+.f-err { font-size: 12.5px; line-height: 1.4; color: var(--crit); }
+select[aria-invalid="true"] { border-color: var(--crit); background-color: var(--crit-bg); }
+/* the closed sub-fold of a bank (transfer route, protection group) and of a holding (contract and payout) */
+.bim-editor .bim-fold.bim-more { border-style: dashed; background: transparent; }
+.bim-editor .bim-fold.bim-more > summary, .rowcard details.grp-sub > summary { font-weight: 500; font-size: 13px; color: var(--ink-2); min-height: 40px; }
+.rowcard details.grp-sub, .rowcard details.grp-sub:last-child { border: 1px dashed var(--line-2); border-radius: var(--r-sm); min-width: 0; }
+.rowcard details.grp-sub > summary { padding: 8px 10px; }
+.rowcard details.grp-sub > summary:hover { background: transparent; }
+.rowcard details.grp-sub > .grp-body { padding: 2px 10px 10px; gap: 8px; }
