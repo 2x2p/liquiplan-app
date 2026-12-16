@@ -82,17 +82,48 @@
     return box;
   }
 
+  /* A holding's contract in a closed fold that opens by itself while one of its fields holds a value; once opened or
+     closed by hand it stays so (W.more, by holding id). Values the calculation refuses are refused at the field. */
+  W.more = {};
+  function more(r, i) {
+    var open = r.id in W.more ? W.more[r.id] : A.holdingHasDetails(r);
+    var opening = txtIn(r.startDate || '', function (v) {
+      var why = A.openingProblem(v, r.maturity, A.state.startDate);
+      if (why) { A.refuse(opening, why, r.startDate || ''); return; }
+      A.accept(opening); change(function () { if (v) r.startDate = v; else delete r.startDate; });
+    }, { type: 'date', id: 'wfreStart' + i });
+    var payout = A.numField({ id: 'wfrePayout' + i, value: r.maturityValue, blank: r.maturityValue == null, empty: null, eur: true }, function (v) {
+      if (v != null && !(v >= 0)) { A.refuse(payout, t('fre_badPayout', { v: A.numStr(v, true) }), r.maturityValue == null ? '' : A.numStr(r.maturityValue, true)); return; }
+      A.accept(payout); change(function () { if (v == null) delete r.maturityValue; else r.maturityValue = v; });
+    });
+    payout.setAttribute('inputmode', 'decimal');
+    var proc = A.daysInput({ id: 'wq08c' + i, value: r.procDays, zeroBlank: true, get: function () { return r.procDays; }, set: function (v) { change(function () { r.procDays = v; }); } });
+    proc.placeholder = '3';
+    var d = el('details', { class: 'wiz-more', open: open }, el('summary', { text: t('fre_holdMore') }),
+      q('', t('fre_opening'), opening, t('fre_openingHint')),
+      q('', t('f_conv'), selIn(r.conv || 'simple', ['simple', 'annual', 'compound', 'quarterly'].map(function (v) { return [v, t('conv_' + v)]; }), function (v) { change(function () { r.conv = v; }); }, { id: 'wfreConv' + i })),
+      q('', t('fre_payout'), payout, t('fre_payoutHint')),
+      q('08c', t('q08c'), proc, t('w_procTip')));
+    d.addEventListener('toggle', function () { if (d.isConnected) W.more[r.id] = d.open; });
+    return d;
+  }
+
   // ---------- chapters ----------
   var CH = [
     function (s, b) { // 1 starting liquidity
-      b.appendChild(q('', t('q00'), txtIn(s.startDate, function (v) { if (C.parseISO(v)) change(function (st) { st.startDate = v; }); }, { type: 'date', id: 'wq00' })));
+      var start = txtIn(s.startDate, function (v) { // not before the opening date of a holding: the calculation refuses that
+        var why = C.parseISO(v) ? A.startProblem(v) : '';
+        if (why) { A.refuse(start, why, A.state.startDate); return; }
+        A.accept(start); if (C.parseISO(v)) change(function (st) { st.startDate = v; });
+      }, { type: 'date', id: 'wq00' });
+      b.appendChild(q('', t('q00'), start));
       b.appendChild(q('01', t('q01'), numIn(s.giro, function (v) { change(function (st) { st.giro = v; }); }, { id: 'wq01', min: 0, eur: true, ph: '2.500' }), t('q01_tip')));
       var on = !!(s.weekly && s.weekly.on);
       b.appendChild(q('01a', t('q01a'), yesNo(on, setWeekly, 'wq01a')));
       if (on) {
         b.appendChild(q('01b', t('q01b'), numIn(s.tg, function (v) { change(function (st) { st.tg = v; }); }, { id: 'wq01b', min: 0, eur: true, ph: '10.000' }), null, true));
         b.appendChild(q('01c', t('q01c'), numIn(s.tgRate, function (v) { change(function (st) { st.tgRate = v; }); }, { id: 'wq01c', min: 0, step: 0.05, ph: '2,5' }), null, true));
-        b.appendChild(q('01d', t('q01d'), txtIn(s.weekly.nextDate, function (v) { change(function (st) { st.weekly.nextDate = v; }); }, { type: 'date', id: 'wq01d' }), t('q01d_tip'), true));
+        b.appendChild(q('01d', t('q01d'), txtIn(s.weekly.nextDate, function (v) { change(function (st) { st.weekly.nextDate = v; }); }, { type: 'date', id: 'wq01d' }), t('w_accessTip'), true));
       }
       b.appendChild(q('02', t('q02'), txtIn(s.needStart, function (v) { change(function (st) { st.needStart = v; }); }, { type: 'date', id: 'wq02' }), t('q02_tip')));
       b.appendChild(q('03', t('q03'), numIn(s.need, function (v) { change(function (st) { st.need = v; }); }, { id: 'wq03', min: 0, eur: true, ph: '1.500' })));
@@ -120,6 +151,8 @@
         st.stash.offers.forEach(function (p) { if (p.id == null || ids[p.id] === 'active') { var id; do { id = newId('p'); } while (ids[id]); p.id = id; } ids[p.id] = 'active'; st.products.push(p); });
         delete st.stash.offers; st.sec.offers = true; }, true); }}));
       b.appendChild(A.bankEditor('wizard', change));
+      var giro = q('', t('f_giroBank'), selIn(s.giroBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { A.setGiroBank(st, v); }); A.refreshNames(); }, { id: 'wGiroBank', names: 'bank' }));
+      giro.appendChild(A.giroGuessNote()); b.appendChild(giro); // without a bank, the note names the one the calculations take by its name
       if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank', names: 'bank'})));
     },
     function (s, b) { // 4 ongoing deposits
@@ -127,15 +160,17 @@
       b.appendChild(q('08', t('q08'), yesNo(on, function (v) { setSec('deposits', v); }, 'wq08')));
       if (on && A.noBankHint()) b.appendChild(A.noBankHint());
       if (on) b.appendChild(rows('deposits', function (r, i) {
+        var mat = txtIn(r.maturity, function (v) {
+          var why = A.maturityProblem(v, r.startDate);
+          if (why) { A.refuse(mat, why, r.maturity || ''); return; }
+          A.accept(mat); change(function () { r.maturity = v; });
+        }, { type: 'date', id: 'wq08a' + i });
         return [q('', t('q08n'), txtIn(r.label, function (v) { change(function () { r.label = v; }, true); }, { id: 'wq08n' + i, ph: '' })),
           q('', t('f_bank'), selIn(r.bankId, A.bankOptions(), function (v) { change(function () { r.bankId = v; }, true); }, { id: 'wq08bank' + i, names: 'bank' })),
-          q('08a', t('q08a'), txtIn(r.maturity, function (v) { change(function () { r.maturity = v; }); }, { type: 'date', id: 'wq08a' + i })),
+          q('08a', t('q08a'), mat),
           q('08b', t('q08b'), numIn(r.amount, function (v) { change(function () { r.amount = v; }); }, { id: 'wq08b' + i, min: 0, eur: true, ph: '10.000' })),
-          q('08c', t('q08c'), numIn(r.procDays, function (v) { change(function () { r.procDays = Math.round(v); }); }, { id: 'wq08c' + i, min: 0, step: 1, ph: '3' }), t('w_procTip')),
-          q('',t('f_rate'),numIn(r.rate,function(v){change(function(){r.rate=v;});},{min:0,id:'wfreRate'+i})),
-          q('',t('fre_opening'),txtIn(r.startDate||'',function(v){change(function(){r.startDate=v;});},{type:'date',id:'wfreStart'+i})),
-          q('',t('fre_payout'),A.numField({id:'wfrePayout'+i,value:r.maturityValue,blank:r.maturityValue==null,empty:null,min:0,eur:true},function(v){change(function(){if(v==null)delete r.maturityValue;else r.maturityValue=v;});})),
-          q('',t('f_conv'),selIn(r.conv||'simple',['simple','annual','compound','quarterly'].map(function(v){return [v,t('conv_'+v)];}),function(v){change(function(){r.conv=v;});},{id:'wfreConv'+i}))];
+          q('', t('f_rate'), numIn(r.rate, function (v) { change(function () { r.rate = v; }); }, { min: 0, id: 'wfreRate' + i })),
+          more(r, i)];
       }, function (r) { return r.label; }, t('w_addDep')));
     },
     function (s, b) { // 5 recurring cash flows

@@ -96,6 +96,28 @@ export async function bankEditorSmoke() {
     const ids = A.state.products.map((p) => p.id);
     check('restoring a parked offer with a taken id keeps both', !!restore && A.state.products.length === 4 && new Set(ids).size === 4 && A.state.products.some((p) => p.label === 'Alt') && A.state.products.find((p) => p.id === 'tp-1').label === 'Flex');
     A.wizard.hide();
+    // a bank's route and protection group: in a sub-fold that opens by itself when a value is set; values the
+    // calculations refuse (days outside 0 to 365, a reference bank that leads back, a negative group limit) are refused at the field
+    const flagged = (inp) => inp.getAttribute('aria-invalid') === 'true' && !!$(inp.id + '-err');
+    const routes = plan(); routes.banks[0].outgoingDays = 2; routes.banks[0].referenceBankId = 'tb-s'; routes.giroBankId = 'tb-s';
+    if (A.wizard.open) A.wizard.hide(); A.applyState(routes); A.state.wizDone = true; A.bankFolds = { drawer: Object.create(null) }; A.renderSide();
+    check('panel: the route sub-fold is open where a value is set and closed elsewhere', k('drawer', 'S:b:tb-n:more').parentElement.open && !k('drawer', 'S:b:tb-s:more').parentElement.open);
+    let days = k('drawer', 'b:tb-n:outgoing'); type(days, '400');
+    check('panel: 400 transfer days are refused and the old value kept', A.state.banks.find((b) => b.id === 'tb-n').outgoingDays === 2 && flagged(days));
+    type(days, '3'); check('panel: 3 transfer days are stored and the message goes', A.state.banks.find((b) => b.id === 'tb-n').outgoingDays === 3 && !$(days.id + '-err'));
+    A.bankFolds.drawer['b:tb-s'] = A.bankFolds.drawer['b:tb-s:more'] = true; A.renderSide();
+    const ref = k('drawer', 'b:tb-s:reference');
+    check('panel: a bank whose money would come back is not offered as reference bank', ![...ref.options].some((o) => o.value === 'tb-n'));
+    ref.appendChild(new Option('x', 'tb-n')); pick(ref, 'tb-n'); await tick(); // as from a list drawn before the other bank changed
+    check('panel: a reference-bank loop is refused', !A.state.banks.find((b) => b.id === 'tb-s').referenceBankId && flagged(ref));
+    type(k('drawer', 'b:tb-n:group'), 'Gruppe'); await tick(); type(k('drawer', 'b:tb-n:groupcap'), '70.000'); await tick();
+    type(k('drawer', 'b:tb-s:group'), 'Gruppe'); await tick();
+    check('panel: a bank joining a group takes the group limit', A.state.banks.every((b) => b.groupId === 'Gruppe' && b.groupCap === 70000));
+    const gcap = k('drawer', 'b:tb-s:groupcap'); type(gcap, '-1');
+    check('panel: a negative group limit is refused', A.state.banks.every((b) => b.groupCap === 70000) && flagged(gcap));
+    check('panel: the current-account bank and a reference bank cannot be removed', k('drawer', 'b:tb-s:remove').disabled);
+    let prep = true; try { LP.core.prepare(A.state); } catch (e) { prep = e.message; }
+    check('panel: the edited routes and groups are accepted by the calculation', prep === true);
     // without a named bank, holdings point to "Banks & products"
     A.applyState(A.blankState('en')); A.state.wizDone = true; A.renderSide();
     check('holdings without a bank point to "Banks & products"', $('grp-exist').textContent.includes(LP.app.t('bim_noBankYet', { ch: LP.app.t('bim_banksProducts') })));
