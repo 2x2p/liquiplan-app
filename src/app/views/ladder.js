@@ -33,12 +33,14 @@
   var lad = { mode: null, year: null, open: null };
   A.lad = lad;
   // the spreadsheet download (export.js) is offered only for a result that matches the inputs; otherwise the button says why
-  function xlsxBlock() { if(A.view && (A.view.engine==='fifo'||A.view.P.creditMonths||A.view.P.products.some(function(p){return p.conv==='quarterly'||(p.releaseOffsets||[]).some(Boolean);})||A.view.P.existing.some(function(x){return x.payoutMode!=='legacy'||x.contractT!==x.t;})))return 'fre_xlsxPending'; return A.busy ? 'lx_busy' : !A.view ? (A.lastError ? 'v_hint' : 'lx_none') : A.stale ? 'lx_stale' : null; }
+  function xlsxBlock() { if (A.view && A.view.engine === 'fifo') return 'fre_xlsxFifo'; if(A.view && (A.view.P.creditMonths||A.view.P.products.some(function(p){return p.conv==='quarterly'||(p.releaseOffsets||[]).some(Boolean);})||A.view.P.existing.some(function(x){return x.payoutMode!=='legacy'||x.contractT!==x.t;})))return 'fre_xlsxPending'; return A.busy ? 'lx_busy' : !A.view ? (A.lastError ? 'v_hint' : 'lx_none') : A.stale ? 'lx_stale' : null; }
   function syncXlsx() {
     var b = $('ladXlsx'); if (!b) return;
     var why = xlsxBlock();
     b.setAttribute('aria-disabled', why ? 'true' : 'false'); b.title = why ? t(why) : t('lx_aria');
     b.setAttribute('aria-label', why ? t('lx_aria') + '. ' + t(why) : t('lx_aria'));
+    var m = $('btnDlXlsx'), no = why === 'fre_xlsxFifo' || why === 'fre_xlsxPending'; // the full workbook in the menu: the same reason
+    if (m) { m.setAttribute('aria-disabled', no ? 'true' : 'false'); if (no) m.title = t(why); else m.removeAttribute('title'); }
   }
   A.ladXlsxBlock = xlsxBlock; A.syncLadXlsx = syncXlsx;
   function renderLadder() {
@@ -137,7 +139,7 @@
     var items = [dd(t('d_product'), trancheProduct(P, tr) + (tr.pinned ? ' (' + t('d_pinned') + ')' : '')), dd(t('d_bank'), tr.bank || '–'), dd(t('d_amount'), (tr.exactDates?A.eur2(tr.amount):A.eur(tr.amount))), dd(t('d_rate'), A.pct(tr.rate * 100)),
       dd(t('d_conv'), t('conv_' + tr.conv))];
     if (tr.kind !== 'existing') { items.push(dd(t('d_order'), d.now ? t('a_now', { d: A.dateStr(d.order, true) }) : A.dateStr(d.order, true))); items.push(dd(t('d_placed'), A.dateStr(d.value, true))); }
-    items.push(dd(t('d_due'), d.due ? A.dateStr(d.due, true) : '–')); if(tr.exactDates){if(tr.kind==='existing'&&d.value)items.push(dd(t('d_placed'),A.dateStr(d.value,true)));if(d.release)items.push(dd(A.lang==='de'?'Freigabe':'Local release',A.dateStr(d.release,true)));if(d.arrival)items.push(dd(A.lang==='de'?'Verfügbar am Ziel':'Destination arrival',A.dateStr(d.arrival,true)));} items.push(dd(t('d_payout'), A.eur2(tot.payout))); items.push(dd(t('d_interest'), A.eur2(tot.interest))); items.push(dd(t('d_yield'), A.pct(tot.yield * 100)));
+    items.push(dd(t('d_due'), d.due ? A.dateStr(d.due, true) : '–')); if(tr.exactDates){if(tr.kind==='existing'&&d.value)items.push(dd(t('d_placed'),A.dateStr(d.value,true)));if(d.release)items.push(dd(t('fre_release'),A.dateStr(d.release,true)));if(d.arrival)items.push(dd(t('fre_arrival'),A.dateStr(d.arrival,true)));} items.push(dd(t('d_payout'), A.eur2(tot.payout))); items.push(dd(t('d_interest'), A.eur2(tot.interest))); items.push(dd(t('d_yield'), A.pct(tot.yield * 100)));
     var btn = null;
     if (tr.kind !== 'existing' && !tr.exactDates) {
       if (tr.pinned) btn = el('button', { class: 'btn sm', type: 'button', text: t('d_unpin'), onclick: function () { A.touch(function (st) { st.pins = st.pins.filter(function (p) { return p.id !== tr.pinId; }); }, true); } });

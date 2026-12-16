@@ -10,7 +10,7 @@
   --c-opt: #2a78d6; --c-naive: #eb6834; --c-crit: #d03b3b; --grid: #ececf0; --axis: #d1d1d6;
   --c-up: #2a78d6; --c-down: #d03b3b; --c-tot: #6e6e73;
   --chip-place: rgba(42, 120, 214, 0.13); --chip-place-ink: #0b4f9e; --chip-mat: rgba(27, 175, 122, 0.15); --chip-mat-ink: #0a6646;
-  --chip-withdrawal: rgba(138,93,31,.13); --chip-withdrawal-ink: #8a5d1f; --chip-transfer: rgba(104,81,155,.13); --chip-transfer-ink: #68519b; --chip-top-up: rgba(23,108,115,.13); --chip-top-up-ink: #176c73; --chip-closure: rgba(139,47,47,.13); --chip-closure-ink: #8b2f2f;
+  --chip-withdrawal: rgba(138, 93, 31, 0.13); --chip-withdrawal-ink: #8a5d1f; --chip-transfer: rgba(104, 81, 155, 0.13); --chip-transfer-ink: #68519b; --chip-top-up: rgba(23, 108, 115, 0.13); --chip-top-up-ink: #176c73; --chip-closure: rgba(139, 47, 47, 0.13); --chip-closure-ink: #8b2f2f;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --r-lg: 14px; --r: 10px; --r-sm: 8px; --radius: var(--r-lg);
@@ -29,7 +29,7 @@
     --c-opt: #3987e5; --c-naive: #d95926; --c-crit: #d03b3b; --grid: #2c2c2e; --axis: #3a3a3c;
     --c-up: #3987e5; --c-down: #e5534b; --c-tot: #98989f;
     --chip-place: rgba(57, 135, 229, 0.24); --chip-place-ink: #9cc6ff; --chip-mat: rgba(25, 158, 112, 0.26); --chip-mat-ink: #7fdcb5;
-    --chip-withdrawal: rgba(224,186,116,.15); --chip-withdrawal-ink: #e0ba74; --chip-transfer: rgba(201,182,244,.15); --chip-transfer-ink: #c9b6f4; --chip-top-up: rgba(130,216,221,.15); --chip-top-up-ink: #82d8dd; --chip-closure: rgba(239,163,163,.15); --chip-closure-ink: #efa3a3;
+    --chip-withdrawal: rgba(224, 186, 116, 0.15); --chip-withdrawal-ink: #e0ba74; --chip-transfer: rgba(201, 182, 244, 0.15); --chip-transfer-ink: #c9b6f4; --chip-top-up: rgba(130, 216, 221, 0.15); --chip-top-up-ink: #82d8dd; --chip-closure: rgba(239, 163, 163, 0.15); --chip-closure-ink: #efa3a3;
     color-scheme: dark;
   }
 }
@@ -44,7 +44,7 @@
   --c-opt: #3987e5; --c-naive: #d95926; --c-crit: #d03b3b; --grid: #2c2c2e; --axis: #3a3a3c;
     --c-up: #3987e5; --c-down: #e5534b; --c-tot: #98989f;
     --chip-place: rgba(57, 135, 229, 0.24); --chip-place-ink: #9cc6ff; --chip-mat: rgba(25, 158, 112, 0.26); --chip-mat-ink: #7fdcb5;
-    --chip-withdrawal: rgba(224,186,116,.15); --chip-withdrawal-ink: #e0ba74; --chip-transfer: rgba(201,182,244,.15); --chip-transfer-ink: #c9b6f4; --chip-top-up: rgba(130,216,221,.15); --chip-top-up-ink: #82d8dd; --chip-closure: rgba(239,163,163,.15); --chip-closure-ink: #efa3a3;
+    --chip-withdrawal: rgba(224, 186, 116, 0.15); --chip-withdrawal-ink: #e0ba74; --chip-transfer: rgba(201, 182, 244, 0.15); --chip-transfer-ink: #c9b6f4; --chip-top-up: rgba(130, 216, 221, 0.15); --chip-top-up-ink: #82d8dd; --chip-closure: rgba(239, 163, 163, 0.15); --chip-closure-ink: #efa3a3;
   color-scheme: dark;
 }
 /* Increase Contrast: stronger separators, secondary text at full strength */

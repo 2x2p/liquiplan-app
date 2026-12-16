@@ -21,7 +21,7 @@
 @media (min-width: 721px) and (max-width: 1519px) { #app:not(.rp) #btnReplay { width: 32px; padding: 0; } #app:not(.rp) #btnReplay span { display: none; } }
 @media (pointer: coarse) and (min-width: 721px) and (max-width: 1519px) { #app:not(.rp) #btnReplay { width: 44px; } }
 #selPreset { width: 8.75rem; }
-#selScenario { width: 13rem; } /* fits „Eigene Leitzinsschritte“ */
+#selScenario { width: 11.25rem; } /* fits „Eigene Leitzinsschritte“ */
 /* solver status: a fixed slot so changing text never moves the toolbar */
 .badge { display: inline-flex; align-items: center; gap: 7px; width: 11rem; height: 32px; padding: 0 2px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; flex: none; }
 .badge > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -35,7 +35,7 @@
 .menu.open .menu-pop { display: grid; gap: 1px; }
 .menu-pop button { text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; font-size: 13.5px; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--focus); color: #ffffff; outline: 0; }
-@media (max-width: 1439px) { .brand span { display: none; } }
+@media (max-width: 1599px) { .brand span { display: none; } }
 /* the toolbar stays pinned only where it fits on one row */
 @media (min-width: 1360px) { .top { position: sticky; top: 0; } }
 /* there the page modes keep the analysis's toolbar height (--top-h) with the controls in the same place: what is pinned
@@ -45,16 +45,40 @@
 .menu-pop .menu-heading { padding: 7px 10px 3px; font-size: 11px; color: var(--muted); font-weight: 600; border-top: 1px solid var(--line); }
 .menu-pop { max-height: 65vh; overflow-y: auto; }
 
-/* FRE 0.8: shorter controls, with wrapping rather than clipped labels. */
-@media (min-width:721px) {
-  .top .ctl { gap:5px; }
-  .top .btn { padding-inline:9px; }
-  .top .btn.icon { padding-inline:0; }
-  #selScenario { width:10rem; }
-  #freEngine { max-width:10rem; }
-  #solverBadge { width:8rem; }
+/* The method (views/fiforev-comparison.js) and, when both are compared, the order of the two runs join the row. The
+   toolbar keeps one row from 1360 px, where it is pinned, in both languages and both modes: below 1600 px
+   "Export / Import" shows its icon (as "Handbuch" does), and while two methods are compared the title gives way.
+   The selects keep fixed widths, so nothing moves when the choice changes; their open lists show the full names. */
+#freEngine { width: 11.75rem; } /* fits „FIFORev (experimentell)“ */
+#freMode { width: 8.25rem; } /* fits „Nacheinander“ */
+:lang(en) #freMode { width: 10rem; } /* fits "One after the other" */
+/* comparing: the full name „Beide vergleichen (experimentell)“ wherever the row has room for it (from 1440 px, and where
+   the toolbar wraps anyway); from 1360 to 1439 px the closed select cuts it, as it cuts the longer examples */
+@media (min-width: 1440px), (min-width: 721px) and (max-width: 1359px) {
+  #app.cmp #freEngine { width: 15.5rem; }
+  :lang(en) #app.cmp #freEngine { width: 14rem; }
 }
-@media (min-width:721px) and (pointer:fine) {
-  .menu-pop button { padding:5px 9px; }
-  .menu-pop .menu-heading { padding:5px 9px 2px; }
+@media (max-width: 720px) { #freEngine, #freMode { width: 100%; } } /* they fill their column, as the examples do */
+#btnMenu svg { display: none; width: 16px; height: 16px; flex: none; }
+@media (min-width: 721px) {
+  .top .ctl { gap: 5px; }
+  .top .btn:not(.cta):not(.icon) { padding: 0 10px; }
+  /* the status: a fixed slot of two short lines, so that "Geprüft, mit Hinweisen · 2,1 s" fits without moving anything */
+  .badge { width: 8.75rem; }
+  .badge > span:last-child { white-space: normal; line-height: 1.15; font-size: 12px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
+@media (min-width: 721px) and (max-width: 1599px) {
+  .top-in { padding-left: 16px; padding-right: 16px; }
+  #app:not(.wiz):not(.blank) #btnMenu { padding: 0 9px; gap: 3px; }
+  #app:not(.wiz):not(.blank) #btnMenu svg { display: block; }
+  #app:not(.wiz):not(.blank) #btnMenu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 1360px) and (max-width: 1599px) { /* the title gives way only where the row would otherwise wrap */
+  #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { display: none; }
+  #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .top .ctl { margin-left: auto; }
+}
+@media (min-width: 721px) and (pointer: fine) {
+  .menu-pop button { padding: 5px 9px; }
+  .menu-pop .menu-heading { padding: 5px 9px 2px; }
+}
+.menu-pop button[aria-disabled="true"] { opacity: 0.5; }

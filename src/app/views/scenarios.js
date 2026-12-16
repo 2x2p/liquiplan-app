@@ -7,8 +7,11 @@
   function missingScenarios() {
     return C.scenariosFor(A.state).filter(function (sc) { var r = A.view && A.view.scen[sc]; return sc !== A.state.rateScenario && (!r || r.fail || r.aborted); });
   }
+  // "Calculate the missing scenarios": only where rows are missing (cancelled, failed, or not asked for with FIFORev)
   function syncCompareButton() {
-    $('btnCompareRates').disabled = !A.view || A.stale || A.busy || !missingScenarios().length;
+    var miss = !!A.view && missingScenarios().length > 0;
+    $('scenMore').classList.toggle('hide', !miss || A.busy);
+    $('btnCompareRates').disabled = !miss || A.stale || A.busy;
   }
   function renderScen() {
     syncCompareButton();

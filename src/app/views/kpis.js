@@ -11,7 +11,7 @@
     if (!hasData(A.state) || (!v && !A.lastError)) { // skeleton: the tiles that will appear, without numbers
       var sk = function (w) { return '<span class="sk" style="width:' + w + '"></span>'; };
       tile('hero', esc(t('k_safe')), sk('11rem'), sk('16rem')); tile('', esc(t('k_runway')), sk('6rem'), sk('4rem')); tile('', esc(t('k_interest')), sk('5rem'), sk('6rem'));
-      tile('wide', esc(v?.engine==='fifo'?(A.lang==='de'?'Monatsvergleich':'Monthly reference gain'):t('k_gain')), sk('5rem'), sk('8rem')); tile('k-lock', esc(t('k_locked')), sk('4rem'), sk('7rem')); tile('full', esc(t('k_next')), sk('20rem'), '', 'sm');
+      tile('wide', esc(t('k_gain')), sk('5rem'), sk('8rem')); tile('k-lock', esc(t('k_locked')), sk('4rem'), sk('7rem')); tile('full', esc(t('k_next')), sk('20rem'), '', 'sm');
       box.classList.add('skeleton'); return;
     }
     box.classList.remove('skeleton');
@@ -38,6 +38,11 @@
     var seeHow = function (n) { if(v.engine==='fifo')return; n.appendChild(el('button', { type: 'button', class: 'rp-link', 'aria-controls': 'replay', text: t('rp_see'), onclick: function () { A.replay.open(); } })); }; // the step-by-step view of this result
     if (T < 0) seeHow(tile('hero bad', A.term('tstar', t('k_safe')), esc(t('k_none')), ''));
     else if (T >= H - 1) seeHow(tile('hero', A.term('tstar', t('k_safe')), '≥ ' + esc(mLabel(P, T, true)), esc(t('k_safeAll')) + limitNote() + gridNote(res) + solverNote(res)));
+    else if (v.engine === 'fifo') { // what falls short first: the minimum liquidity at month end, or a payment
+      var sm = v.sim, fs = sm.firstShort;
+      sub = esc(t('k_firstGap', { m: mLabel(P, T + 1, true) })) + (fs >= 0 ? ' · ' + esc(sm.shortKind === 'payment' ? t('fre_shortPay', { a: A.eur(sm.shortfall) }) : t('fre_shortFloor', { b: A.eur(sm.shortBalance), f: A.eur(P.floor[fs]) })) : '');
+      tile('hero', A.term('tstar', t('k_safe')), esc(mLabel(P, T, true)), sub);
+    }
     else {
       var slack = res.slack != null && res.slack > 0.005 ? res.slack : (res.slackLP != null && res.slackLP > 0.005 ? res.slackLP : null);
       sub = esc(t('k_firstGap', { m: mLabel(P, T + 1, true) })) + ' · ' + A.term('slack', slack != null ? t('k_slack', { a: A.eur(slack) }) : t('k_slackPlan', { a: A.eur(v.sim.shortfall) }));
@@ -48,9 +53,10 @@
     }
     tile('', esc(t('k_runway')), esc(t('k_months', { n: T + 1 })), esc(t('k_years', { y: new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format((T + 1) / 12) })));
     var g1 = T - v.base.tg.Tstar, g2 = T - v.base.naive.Tstar, sg = function (n) { return (n > 0 ? '+' : '') + n; };
-    box.appendChild(el('div', { class: 'kpi wide' }, el('div', { class: 'lab', html: v.engine==='fifo'?esc(A.lang==='de'?'Monatsvergleich':'Monthly reference gain'):A.term('base', t('k_gain')) }), el('div', { class: 'duo' },
+    box.appendChild(el('div', { class: 'kpi wide' }, el('div', { class: 'lab', html: A.term('base', t('k_gain')) }), el('div', { class: 'duo' },
       el('div', null, el('div', { class: 'val', text: sg(g1) + ' M' }), el('div', { class: 'sub', text: t('k_gainTG') })),
-      el('div', null, el('div', { class: 'val', text: sg(g2) + ' M' }), el('div', { class: 'sub', text: t('k_gainNaive') })))));
+      el('div', null, el('div', { class: 'val', text: sg(g2) + ' M' }), el('div', { class: 'sub', text: t('k_gainNaive') }))),
+      v.engine === 'fifo' ? el('div', { class: 'sub', text: t('fre_gainNote') }) : null)); // FIFORev plans by date, the comparison plans by month
     // the total counts overnight money and deposits; the line below says how much the deposits earn (the ladder spreadsheet holds only those)
     tile('', esc(t('k_interest')), esc(A.eur(v.sim.interestToT)), esc(t('k_interestDep', { d: A.eur(v.sim.interestDepToT) })) + '<br>' + esc(t('k_interestSub', { t: A.eur(v.sim.taxToT) })));
     tile('k-lock', esc(t('k_locked')), esc(A.pct(100 * v.sim.lockShareAvg, 0)), esc(t('k_lockedSub', { p: A.pct(100 * v.sim.lockSharePeak, 0) })));
