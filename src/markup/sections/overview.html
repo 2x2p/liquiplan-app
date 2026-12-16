@@ -2,12 +2,14 @@
 <div id="presetNote" class="note hide"></div>
 <div id="verifyError" class="note err hide" role="alert"></div>
 <div id="asideNote" class="note warn aside-note hide" role="status"><p data-i18n="unr_text">Ein gespeicherter Plan konnte nicht gelesen werden. Er wurde unverändert beiseitegelegt, damit nichts verloren geht.</p><div class="aside-acts"><button class="btn sm" type="button" id="asideSave" data-i18n="unr_save">Als Datei sichern</button><button class="btn sm" type="button" id="asideDrop" data-i18n="unr_drop">Verwerfen</button></div></div>
-<div class="ctl hide fre-result-line" id="freResultLine" role="region" aria-label="Calculation result">
+<div id="freRefusal" class="note warn hide" role="status"></div>
+<div class="ctl hide fre-result-line" id="freResultLine" role="region" aria-label="Ergebnis der Berechnung">
   <span id="freResultIdentity" class="small"></span>
-  <label id="freViewControl" class="hide"><span id="freViewLabel">Displayed result</span> <select id="freView"></select></label>
+  <label id="freViewControl" class="hide"><span id="freViewLabel" data-i18n="fre_view">Angezeigtes Ergebnis</span> <select id="freView"></select></label>
 </div>
+<div id="freNote" class="note warn hide" role="status"></div>
 <details class="card hide fre-result-details" id="freResults">
-  <summary id="freResultTitle" data-i18n="fre_results">Engine results</summary>
+  <summary id="freResultTitle" data-i18n="fre_results">Details &amp; Vergleich</summary>
   <p id="freDisclaimer" class="small muted"></p>
   <div id="frePanels"></div>
 </details>

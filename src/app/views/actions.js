@@ -5,11 +5,26 @@
   var trancheDates = V.trancheDates, trancheTotals = V.trancheTotals; // ladder.js
   var trancheBank = V.trancheBank; // shared.js
 
+  /* An account of a FIFORev plan in words (views/fiforev-result.js gives references, so that a change of language needs no
+     new calculation): the bank, "· Tagesgeld" for its overnight account, "· product · term" for a new deposit; the current
+     account the engine adds when no bank holds it is "Girokonto". Without a reference, the engine's own text. */
+  function freAccount(ref, fallback) {
+    if (!ref) return fallback == null || fallback === '' ? '–' : String(fallback);
+    var bank = ref.bank == null ? t('fre_nameGiro') : ref.bank;
+    if (ref.savings) return ref.bank == null ? t('fre_nameSavings') : V.depName(bank, t('fre_nameSavings'));
+    if (ref.product) return V.depName(bank, ref.product.label) + (ref.product.term ? ' · ' + ref.product.term + ' ' + t('months_short') : '');
+    return bank;
+  }
+  V.freAccount = freAccount;
+
   function buildActions(v) {
     var P = v.P, sim = v.sim, out = [];
-    if(v.engine==='fifo')return v.plannedActions.map(function(r){
-      var d=C.parseISO(r[0]),type=r[1]==='placement'?'place':r[1]==='maturity'?'mat':r[1]==='top up funds'?'top-up':r[1],meta=r[7]||{};
-      return {type:type,action:r[1],sort:d,when:A.dateStr(d,false),date:r[0],amount:r[4],rate:r[5]==null?null:r[5]/100,product:meta.external?t('fre_outside'):r[3]||'–',bank:r[2]||'–',from:r[2],to:r[3],due:'',locked:r[6],...meta,text:t('fre_action_'+type)+' '+A.eur2(r[4])+' · '+(r[2]||'')+' → '+(meta.external?t('fre_outside'):(r[3]||''))};
+    if (v.engine === 'fifo') return v.plannedActions.map(function (r) { // FIFORev: dated instructions; from/to keep the engine's own words for the JSON export
+      var d = C.parseISO(r[0]), type = r[1] === 'placement' ? 'place' : r[1] === 'maturity' ? 'mat' : r[1] === 'top up funds' ? 'top-up' : r[1], meta = r[7] || {};
+      var from = freAccount(meta.fromRef, r[2]), to = meta.external ? t('fre_outside') : freAccount(meta.toRef, r[3]), via = (meta.viaRefs || []).map(function (x) { return freAccount(x); }).join(' → ');
+      if (via && !meta.external) to = t('fre_via', { p: to, v: via });
+      return Object.assign({ type: type, action: r[1], sort: d, when: A.dateStr(d, false), date: r[0], amount: r[4], rate: r[5] == null ? null : r[5] / 100, product: to, bank: from, from: r[2], to: r[3], due: '', locked: r[6] }, meta,
+        { text: t('fre_action_' + type) + ' ' + A.eur2(r[4]) + ' · ' + from + (to !== '–' ? ' → ' + to : '') });
     });
     sim.tranches.forEach(function (tr) {
       var d = trancheDates(P, tr), tot = trancheTotals(tr);

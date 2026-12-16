@@ -9,14 +9,15 @@
   var lad = V.lad; // ladder.js
 
   var runSeq = 0, debounce = null;
-  // A session-only execution preference, not part of a financial plan or preset.
+  /* Whether a run that includes FIFORev also calculates the other rate scenarios: every scenario is another run per
+     method, so it is asked for (in the inputs and in the progress dialog). A run of the optimiser alone always compares,
+     as in 1.6. A session-only preference, not part of a plan or an example. */
   A.compareRates = false;
   A.setCompareRates = function (on) {
     A.compareRates = !!on;
     var input = $('in-compare-rates'); if (input) input.checked = A.compareRates;
     $('runCompareRates').checked = A.compareRates;
-    if (!A.compareRates && RS.open && !RS.engines && RS.phase === 'scen' && A.busy) stopComparison();
-    else if (RS.open) V.paintRun();
+    if (RS.open) V.paintRun();
   };
 
   A.schedule = function (delay) { clearTimeout(debounce); debounce = setTimeout(A.run, delay == null ? 700 : delay); };
@@ -47,7 +48,8 @@
     if (!hasData(A.state)) { setBusy(false, t('e_status')); $('solverBadge').title = t('e_status'); return; } // nothing to plan with (an older result may still be in memory)
     if (!A.view && !A.lastError) { setBusy(false, t('s_notRun')); $('solverBadge').title = t('s_notRun'); return; } // waiting for "Optimieren"
     if (ms == null && A.view) ms = A.view.ms; // the time of the plan on screen, also after a worker restart
-    var name = (A.view && A.view.engine==='fifo' ? 'FIFORev' : A.solver.info.solver) || '…', secs = ms ? ' · ' + new Intl.NumberFormat(A.lang==='de'?'de-DE':'en-GB', { maximumFractionDigits: 1 }).format(ms / 1000) + ' s' : '', ver = t('s_verified');
+    var fifo = !!(A.view && A.view.engine === 'fifo'), notes = fifo && A.view.diagnostics && A.view.diagnostics.notes && A.view.diagnostics.notes.caps.length; // a bank above its limit: checked, but with notes
+    var name = (fifo ? t('fre_nameFifo') : A.solver.info.solver) || '…', secs = ms ? ' · ' + new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(ms / 1000) + ' s' : '', ver = t(notes ? 'fre_verifiedNotes' : 's_verified');
     var full = t('s_ready') + ': ' + name + (A.view ? ' · ' + ver + secs : '');
     setBusy(false, A.view ? ver.charAt(0).toUpperCase() + ver.slice(1) + secs : full); // identify the displayed result, not the next-run selection
     $('solverBadge').title = full;
@@ -70,7 +72,7 @@
   };
   A.abortRun = function () { // stop the calculation; whatever is on screen stays, flagged when it no longer matches the inputs
     if (!RS.open) return;
-    if (RS.phase === 'scen' && A.view) { if (A.busy) A.setCompareRates(false); else runClose(); return; }
+    if (RS.phase === 'scen' && A.view) { if (A.busy) stopComparison(); else runClose(); return; } // the plan is on screen: cancelling ends only the comparison, as in 1.6
     runSeq++; A.solver.cancelAll(); runClose();
     if (RS.wasStale || !A.view) A.markStale();
     else badgeDone(A.view.ms);
@@ -110,7 +112,7 @@
       A.view = LP.resultModel.prepare('milp',st,st.rateScenario,r,Date.now()-t0);
       lad.open = null;
       fresh(); renderAll(); badgeDone(A.view.ms); A.renderChainInfo();
-      if (A.compareRates && others.length) {
+      if (others.length) { // the optimiser alone: the other rate scenarios follow automatically
         try { await compareRates(my, st, others); }
         catch (e) { if (my === runSeq) { if (A.activeRateScenario) A.view.scen[A.activeRateScenario] = { fail: true, error: true }; finishVerified(my); } }
       }
@@ -136,7 +138,7 @@
   }
   async function compareRates(my, st, others) {
     RS.phase = 'scen'; RS.scenN = others.length;
-    for (var i = 0; i < others.length && A.compareRates && my === runSeq; i++) {
+    for (var i = 0; i < others.length && my === runSeq; i++) {
       var sc = others[i]; A.activeRateScenario = sc; delete A.view.scen[sc];
       setBusy(true, t('s_scen') + ' ' + t('sc_' + sc), 40 + i * 15);
       RS.scenI = i; RS.scenName = t('sc_' + sc); runStep('scen'); renderScen();
@@ -157,7 +159,6 @@
     if (!A.view || A.stale || A.busy) return;
     var others = V.missingScenarios(); if (!others.length) return;
     var my = ++runSeq;
-    A.setCompareRates(true);
     setBusy(true, t('s_scen'), 64);
     runOpen(my, others.length, { P: A.view.P, scenarioOnly: true });
     return compareRates(my, A.state, others);

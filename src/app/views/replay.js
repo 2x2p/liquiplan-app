@@ -493,11 +493,12 @@
     var b = $('btnReplay'); if (!b) return;
     var need = !A.view || !!A.stale, lab = b.querySelector('span'), key = S.on ? 'analysis' : 'rp_btn', name = S.on ? t('analysis') : t(need ? 'rp_btnRun' : 'rp_btn');
     lab.setAttribute('data-i18n', key); lab.textContent = t(key);
-    b.disabled = !S.on && (!hasData(A.state)||A.view?.engine==='fifo'); // same condition as "Optimieren"
-    if (S.on) b.removeAttribute('title'); else b.title = name;
-    b.setAttribute('aria-label', name);
+    var fifo = !!(A.view && A.view.engine === 'fifo'); // a plan from FIFORev has no step-by-step view: the button says why
+    b.disabled = !S.on && (!hasData(A.state) || fifo); // same condition as "Optimieren"
+    if (S.on) b.removeAttribute('title'); else b.title = fifo ? t('fre_rpFifo') : name;
+    b.setAttribute('aria-label', fifo && !S.on ? name + '. ' + t('fre_rpFifo') : name);
     var others = [$('btnReplayM')].concat(Array.prototype.slice.call(document.querySelectorAll('.rp-link')));
-    others.forEach(function (n) { if (!n) return; if (need) n.title = t('rp_btnRun'); else n.removeAttribute('title'); });
+    others.forEach(function (n) { if (!n) return; if (fifo) { n.disabled = true; n.title = t('fre_rpFifo'); } else { n.disabled = false; if (need) n.title = t('rp_btnRun'); else n.removeAttribute('title'); } });
   }
   function show() {
     if (!S.on) { S.y = window.pageYOffset || 0; S.on = true; }

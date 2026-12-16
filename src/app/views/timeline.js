@@ -7,7 +7,7 @@
   // ---------- month-end balances of one simulated plan; shared by the main chart and the step-by-step view ----------
   function balanceItems(sim) { // legend entries: the stacked areas, the buffer line, the shortfall band
     var items = SERIES.map(function (s) { return { key: s[0], name: t(s[1]), color: A.css(s[2]), mark: 'area' }; });
-    if(sim&&sim.fifo){items[0].name=A.lang==='de'?'Bankguthaben':'Settled bank cash';items.push({key:'transit',name:A.lang==='de'?'Transit / ausstehend':'In transit / pending',color:A.css('--muted'),mark:'area'});}
+    if (sim && sim.fifo) { items[0].name = t('fre_seriesCash'); items.push({ key: 'transit', name: t('fre_seriesTransit'), color: A.css('--muted'), mark: 'area' }); } // FIFORev: settled bank balances, and money on its way between banks
     items.push({ key: 'floor', name: t('seriesFloor'), color: A.css('--ink'), mark: 'dash' });
     items.push({ key: 'short', name: t('shortfall'), color: A.css('--c-crit'), mark: 'area' });
     return items;
@@ -29,8 +29,8 @@
     var areas = [], a0 = -1;
     for (i = 0; i <= H; i++) { var bad = i < H && !sim.ok[i]; if (bad && a0 < 0) a0 = i; if (!bad && a0 >= 0) { areas.push([{ xAxis: a0 }, { xAxis: i }]); a0 = -1; } }
     var surface = A.css('--surface');
-    var seriesDefs=sim.fifo?SERIES.concat([['transit','fre_transit','--muted']]):SERIES;
-    var nameOf=function(s){return sim.fifo&&s[0]==='giro'?(A.lang==='de'?'Bankguthaben':'Settled bank cash'):s[0]==='transit'?(A.lang==='de'?'Transit / ausstehend':'In transit / pending'):t(s[1]);};
+    var seriesDefs = sim.fifo ? SERIES.concat([['transit', 'fre_seriesTransit', '--muted']]) : SERIES;
+    var nameOf = function (s) { return sim.fifo && s[0] === 'giro' ? t('fre_seriesCash') : t(s[1]); };
     var series = seriesDefs.map(function (s) {
       return { name: nameOf(s), type: 'line', stack: 'all', symbol: 'none', data: data[s[0]], lineStyle: { width: 2, color: surface }, areaStyle: { color: A.css(s[2]), opacity: 0.92 }, itemStyle: { color: A.css(s[2]) }, emphasis: { disabled: true } };
     });

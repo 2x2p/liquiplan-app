@@ -49,7 +49,7 @@
   }
   A.exportXlsx = async function () {
     if (!A.view) { A.toast(t('v_hint'), true); return; }
-    if(A.ladXlsxBlock()==='fre_xlsxPending'){A.toast(t('fre_xlsxPending'),true);return;}
+    var no = A.ladXlsxBlock(); if (no === 'fre_xlsxFifo' || no === 'fre_xlsxPending') { A.toast(t(no), true); return; } // a plan from FIFORev, or contracts the workbook cannot show yet
     A.toast(t('xl_building'));
     try { await A.xlsxLibs(); } catch (e) { A.toast(t('libFail', { l: e.message }), true); return; }
     try {

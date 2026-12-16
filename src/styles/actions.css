@@ -11,7 +11,7 @@
 .acts-tbl .tag { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 8px; line-height: 20px; border-radius: 999px; background: var(--fill); color: var(--ink-2); margin-right: 6px; }
 .acts-tbl tr.place .tag:first-child { background: var(--chip-place); color: var(--chip-place-ink); }
 .acts-tbl tr.mat .tag:first-child { background: var(--chip-mat); color: var(--chip-mat-ink); }
-/* Restore the standalone FIFORev action palette, in LiquiPlan's chip style. */
+/* FIFORev's further action types, in Liquiplan's chip style */
 .acts-tbl tr.withdrawal .tag:first-child { background: var(--chip-withdrawal); color: var(--chip-withdrawal-ink); }
 .acts-tbl tr.transfer .tag:first-child { background: var(--chip-transfer); color: var(--chip-transfer-ink); }
 .acts-tbl tr.top-up .tag:first-child { background: var(--chip-top-up); color: var(--chip-top-up-ink); }
@@ -22,6 +22,21 @@
 .fre-result-details:not([open]) { padding: 0; background: transparent; border: 0; color: var(--ink-2); }
 .fre-result-details > summary { cursor: pointer; font-weight: 500; font-size: 13px; }
 .fre-result-details[open] > summary { margin-bottom: 10px; }
+/* the details panel: both methods side by side, measured by the app's rule (views/fiforev-comparison.js) */
+.fre-cmp td { white-space: normal; vertical-align: top; min-width: 8.5rem; background: var(--surface); }
+.fre-cmp tbody th { min-width: 7.5rem; }
+.fre-cmp tbody th { position: sticky; left: 0; top: auto; z-index: 1; background: var(--surface); text-align: left; vertical-align: top; font-size: 13px; font-weight: 500; color: var(--ink); padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
+.fre-cmp tbody tr:last-child th { border-bottom: 0; }
+.fre-result-details .tblwrap + p { margin: 8px 0 0; }
+.fre-h { font-size: 13.5px; font-weight: 600; margin: 14px 0 6px; }
+.fre-notes, .fre-reasons, .fre-compat ul { margin: 4px 0 0; padding-left: 20px; }
+.fre-notes li, .fre-compat li { margin: 3px 0; font-size: 13px; line-height: 1.45; }
+.fre-cmp .fre-reasons { text-align: left; font-size: 12.5px; }
+.fre-compat { margin-top: 12px; }
+.fre-compat > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+#freRefusal, #freNote { margin-bottom: 12px; }
+#freRefusal p, #freNote p { margin: 4px 0 0; }
+.scen-more { margin-bottom: 10px; }
 @media (max-width: 720px) {
   .acts-tbl thead { display: none; }
   .acts-tbl, .acts-tbl tbody { display: block; }
