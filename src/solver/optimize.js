@@ -298,7 +298,7 @@
         out.slack = out.slackLP;
         if (out.integer !== false) {
           var c4 = addEvents(P, T + 1, supportKeys(r4.M, r4.x), eventMonths(P, T + 1));
-          if (planM) { var sp = supportKeys(planM, planX, 0.5); for (var key in sp) { var pp = key.split('_'); if (+pp[0] + P.products[+pp[1]].term + P.lead <= T + 1) c4[key] = 1; } }
+          if (planM) { var sp = supportKeys(planM, planX, 0.5); for (var key in sp) { var pp = key.split('_'), pq = P.products[+pp[1]]; if (+pp[0] + pq.term + ((pq.releaseOffsets || [])[+pp[0]] || 0) + P.lead <= T + 1) c4[key] = 1; } }
           m4 = await MILPs(B(T + 1, { obj: 'slack', integer: true, cand: c4 }), { timeLimit: 1.2 * ts, embTime: 0.5, relGap: 1e-3, absGap: 0.5 });
           if (m4.status === 'optimal' || m4.status === 'feasible') { out.slack = Math.max(out.slackLP, m4.obj); out.stages.milp4 = m4.status; }
         }
