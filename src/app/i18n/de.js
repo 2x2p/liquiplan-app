@@ -207,7 +207,7 @@
     w_allCh: 'Alle Kapitel', w_finish: 'Zur Analyse', w_reqShort: 'Pflicht', w_doneShort: 'erledigt',
     e_title: 'Noch keine Daten', e_text: 'Für eine Analyse braucht der Planer ein Startguthaben oder einen monatlichen Bedarf. Erfasse beides im Assistenten – oder sieh dir zuerst ein vollständiges Beispiel an.',
     e_wizard: 'Assistent öffnen', e_example: 'Demo-Szenario laden', e_status: 'Keine Daten', s_notRun: 'Noch nicht berechnet',
-    e_readyTitle: 'Daten geladen', e_readyEx: '„{p}“ ist geladen.', e_readyOwn: 'Deine Eingaben sind erfasst.', e_readyRun: 'Das Modell kann jetzt gerechnet werden: Klicke oben auf „Optimieren“. Die Berechnung dauert etwa 20 Sekunden.',
+    e_readyTitle: 'Daten geladen', e_readyEx: '„{p}“ ist geladen.', e_readyOwn: 'Die Eingaben sind erfasst.', e_readyRun: 'Das Modell kann jetzt gerechnet werden: oben auf „Optimieren“ klicken. Die Berechnung dauert etwa 20 Sekunden.',
     r_title: 'Optimiere die Festgeld-Leiter …', r_titleScen: 'Plan fertig – Szenarien laufen …', r_done: 'Fertig.', r_load: 'Solver starten',
     r_verify: 'Plan unabhängig nachrechnen und prüfen', r_scen: 'Zinsszenarien vergleichen', r_abort: 'Abbrechen', r_view: 'Ergebnis ansehen',
     r_aborted: 'Berechnung abgebrochen.', sc_abort: 'abgebrochen – „Optimieren“ rechnet neu',

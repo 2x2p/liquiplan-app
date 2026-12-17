@@ -48,6 +48,10 @@ A single-file web app that answers one question: **how long will my money safely
 - **Improved:** Scenario comparison: when rows are missing, for instance after a cancelled run, “Calculate the missing scenarios” calculates only those. With the optimiser alone the scenarios are compared automatically as before; when FIFORev takes part, only if “Compare rate scenarios” is ticked, because each scenario is then another run per method.
 - **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused, a complete plan included; the reason names the record and the field. This also applies to processing days from an older file that are not a whole number from 0 to 365: until now they were stored but not calculated. Saved inputs with such values are set aside unchanged when the app starts, with the reason given.
 - **Improved:** Toolbar: above the analysis the subtitle is dropped, and from tablet width “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row. While both methods are compared, the title makes room as well on wide windows. On a phone “Method” has a row of its own.
+- **Improved:** When the inputs cannot be calculated, the run ends with a message in plain words that gives the reason and, where possible, names the record. An earlier result stays, and once the input is corrected “Optimise” calculates as usual.
+- **Fixed:** After a change of language the status read “Verified” even when the result was out of date. It now stays on “Result out of date”.
+- **Fixed:** Cash-flow waterfall on a phone: a bar’s value could cover its label. Where there is no room on the left, the value now stands on the right.
+- **Fixed:** In the English version the dialog during a run wrote its seconds with a decimal point (“3.9 s”). Numbers are now written the German way everywhere.
 
 <details>
 <summary>Before that: 1.6 and 1.5</summary>
