@@ -44,9 +44,11 @@
   A.refuse = function (inp, msg, prev) { if (prev !== undefined) inp.value = prev; inp.setAttribute('aria-invalid', 'true'); note(inp, msg); A.toast(msg, true); };
   /* A field already flagged gets text that is no number at all ("abc" after a refused "-1"): the number field refuses it
      on its own, before the field's check runs. The message below the field then quotes what was just typed (in the
-     words of the field's check where it has its own, data-bad), and the field shows the value that stays. */
+     words of the field's check where it has its own, data-bad), and the field shows the value that stays. Dates and
+     lists are not its business: their kept value is no number either, and the reason below them stays. */
   document.addEventListener('change', function (e) {
     var inp = e.target, n = inp && inp.id && document.getElementById(inp.id + '-err');
+    if (!n || inp.tagName !== 'INPUT' || inp.type !== 'text') return; // number fields only: a refused date or list entry keeps its own reason
     if (!n || inp.getAttribute('aria-invalid') !== 'true' || inp.value.trim() === '' || A.parseNum(inp.value) === A.parseNum(inp.value)) return;
     n.textContent = t(inp.getAttribute('data-bad') || 'n_bad', { v: inp.value.slice(0, 24) });
     if (inp.hasAttribute('data-kept')) inp.value = inp.getAttribute('data-kept');
@@ -63,18 +65,24 @@
     });
     inp.setAttribute('inputmode', 'numeric'); inp.setAttribute('data-bad', 'fre_badDays'); return inp;
   };
-  // A holding's opening date: before its maturity and no later than the plan's start date. Returns the reason, or ''.
+  /* A holding's opening date: before its maturity and no later than the day the balances apply to, which is the plan's
+     start date unless the plan file carries a balance date (balanceAsOfDate, no field in the app). The same rule as
+     LP.core.checkPlan, so that no edit leaves a plan the next start would set aside. Returns the reason, or ''. */
   A.openingProblem = function (opening, maturity, start) {
-    var o = C.parseISO(opening), m = C.parseISO(maturity), s = C.parseISO(start);
+    var o = C.parseISO(opening), m = C.parseISO(maturity), s = C.parseISO(start), b = C.parseISO(A.state.balanceAsOfDate);
     if (!opening || !o) return '';
     if (m && C.cmpDate(o, m) >= 0) return t('fre_badOpeningMat', { d: A.dateStr(m) });
+    if (b) return C.cmpDate(o, b) > 0 ? t('fre_badOpeningBalance', { d: A.dateStr(b) }) : '';
     if (s && C.cmpDate(o, s) > 0) return t('fre_badOpeningStart', { d: A.dateStr(s) });
     return '';
   };
   A.maturityProblem = function (maturity, opening) { var m = C.parseISO(maturity), o = C.parseISO(opening); return m && o && C.cmpDate(o, m) >= 0 ? t('fre_badMaturityOpening', { d: A.dateStr(o) }) : ''; };
-  // a new start date must not lie before the opening date of any holding (parked ones included: they come back unchanged)
+  // a new start date must not lie before the opening date of any holding (parked ones included: they come back unchanged),
+  // nor before a balance date the plan file carries, nor more than ten years after it
   A.startProblem = function (start) {
-    var s = C.parseISO(start), st = A.state, list = st.existing.concat((st.stash || {}).deposits || []), i, o;
+    var s = C.parseISO(start), st = A.state, list = st.existing.concat((st.stash || {}).deposits || []), i, o, b = C.parseISO(st.balanceAsOfDate);
+    var day = function (d) { return Date.UTC(d.y, d.m - 1, d.d) / 86400000; };
+    if (s && b && (C.cmpDate(b, s) > 0 || day(s) - day(b) > 3660)) return t('fre_badStartBalance', { d: A.dateStr(b) });
     for (i = 0; s && i < list.length; i++) { o = C.parseISO(list[i].startDate); if (o && C.cmpDate(o, s) > 0) return t('fre_badStartOpening', { l: list[i].label || t('newExist'), d: A.dateStr(o) }); }
     return '';
   };

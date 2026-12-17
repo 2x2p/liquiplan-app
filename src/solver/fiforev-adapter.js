@@ -42,7 +42,7 @@
     s.needIdx=num(s.needIdx,'withdrawal index',0);if(s.needIdx<=-100)throw Error('FIFORev adapter: invalid withdrawal index');
     s.giro=num(s.giro,'giro',0);s.tg=num(s.tg,'savings',0);s.tgRate=num(s.tgRate,'savings rate',0);s.buffer=num(s.buffer,'buffer',0);
     if([s.giro,s.tg,s.tgRate,s.buffer].some(x=>x<0))throw Error('FIFORev adapter: negative balance, savings rate or reserve');
-    for(const r of s.streams){r.amount=num(r.amount,'stream amount');r.idx=num(r.idx,'stream index',0);if(r.idx<=-100)throw Error('FIFORev adapter: invalid stream index');if(r.start)r.start=readDate(r.start,'stream start',r.id);if(r.end)r.end=readDate(r.end,'stream end',r.id);if(r.freq&&!['m','q','y'].includes(r.freq))block('stream_frequency','Unknown stream frequency; Liquiplan would treat it as monthly.',r.id,{name:r.label||r.id||''});}
+    for(const r of s.streams){r.amount=num(r.amount,'stream amount');r.idx=num(r.idx,'stream index',0);if(r.idx<=-100)throw Error('FIFORev adapter: invalid stream index');if(r.start)r.start=readDate(r.start,'stream start',r.id);if(r.end)r.end=readDate(r.end,'stream end',r.id);if(r.freq&&!['m','q','y'].includes(r.freq))block('stream_frequency','Unknown stream frequency; Liquiplan would treat it as monthly.',r.id,{name:r.name||r.label||r.id||''});}
     for(const r of s.oneoffs){r.date=readDate(r.date,'one-off date',r.id);r.amount=num(r.amount,'one-off amount');}
     for(const r of s.rateEvents){r.date=readDate(r.date,'rate event',r.id);r.change=num(r.change,'rate event change');}
     if(s.overrides!=null&&(typeof s.overrides!=='object'||Array.isArray(s.overrides)))throw Error('FIFORev adapter: invalid overrides');

@@ -133,7 +133,7 @@
     fre_badDays: 'Not a valid number of days: “{v}”. Whole days from 0 to 365 are allowed. The previous value is kept.',
     fre_badPayout: 'Not a valid final payout: “{v}”. An amount of 0 € or more, e.g. 10.250; leave it empty if it is not known. The previous value is kept.',
     fre_badOpeningMat: 'The opening date must lie before maturity ({d}). The previous value is kept.',
-    fre_badOpeningStart: 'The opening date must not lie after the plan’s start date ({d}). The previous value is kept.',
+    fre_badStartBalance: 'The balances of this plan apply as of {d} (field balanceAsOfDate of the plan file). The start date must not lie before that day, nor more than ten years after it. The previous value is kept.', fre_badOpeningBalance: 'The balances of this plan apply as of {d} (field balanceAsOfDate of the plan file). The opening date must not lie after that day. The previous value is kept.', fre_failShown: 'Only the other method’s result is shown.', fre_badOpeningStart: 'The opening date must not lie after the plan’s start date ({d}). The previous value is kept.',
     fre_badMaturityOpening: 'Maturity must lie after the opening date ({d}). The previous value is kept.',
     fre_badStartOpening: 'The holding “{l}” only opens on {d}. The start date must not lie before the opening date of a holding. The previous value is kept.',
     fre_badRoute: 'With this reference bank the money would travel in a circle back to “{b}”. The previous value is kept.',

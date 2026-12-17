@@ -135,7 +135,7 @@
     fre_badDays: 'Keine gültige Anzahl Tage: „{v}“. Erlaubt sind ganze Tage von 0 bis 365. Der bisherige Wert bleibt bestehen.',
     fre_badPayout: 'Keine gültige Endauszahlung: „{v}“. Ein Betrag ab 0 €, z. B. 10.250; leer lassen, wenn er nicht bekannt ist. Der bisherige Wert bleibt bestehen.',
     fre_badOpeningMat: 'Der Vertragsbeginn muss vor der Fälligkeit ({d}) liegen. Der bisherige Wert bleibt bestehen.',
-    fre_badOpeningStart: 'Der Vertragsbeginn darf nicht nach dem Startdatum des Plans ({d}) liegen. Der bisherige Wert bleibt bestehen.',
+    fre_badStartBalance: 'Die Salden dieses Plans gelten zum Stichtag {d} (Feld balanceAsOfDate der Plandatei). Das Startdatum darf nicht vor diesem Stichtag und höchstens zehn Jahre danach liegen. Der bisherige Wert bleibt bestehen.', fre_badOpeningBalance: 'Die Salden dieses Plans gelten zum Stichtag {d} (Feld balanceAsOfDate der Plandatei). Der Vertragsbeginn darf nicht nach diesem Stichtag liegen. Der bisherige Wert bleibt bestehen.', fre_failShown: 'Angezeigt wird nur das Ergebnis des anderen Verfahrens.', fre_badOpeningStart: 'Der Vertragsbeginn darf nicht nach dem Startdatum des Plans ({d}) liegen. Der bisherige Wert bleibt bestehen.',
     fre_badMaturityOpening: 'Die Fälligkeit muss nach dem Vertragsbeginn ({d}) liegen. Der bisherige Wert bleibt bestehen.',
     fre_badStartOpening: 'Die Anlage „{l}“ beginnt erst am {d}. Das Startdatum darf nicht vor dem Vertragsbeginn einer Anlage liegen. Der bisherige Wert bleibt bestehen.',
     fre_badRoute: 'Mit dieser Referenzbank liefe das Geld im Kreis zurück zu „{b}“. Der bisherige Wert bleibt bestehen.',

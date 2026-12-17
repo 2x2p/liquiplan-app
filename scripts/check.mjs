@@ -497,8 +497,19 @@ async function inBrowser(name) {
           }
         }
       }
-      await lang('de'); await page.selectOption('#freEngine', 'both'); await page.setViewportSize({ width: 1280, height: 900 }); await settle(200);
       check(!rows.length, tag('the toolbar is one row from 1360 to 1920 px, for one method and for two, in German and English'), rows.join('; '));
+      // below that the toolbar wraps; while comparing (one more control) the title gives way and two rows are enough
+      const tall = [], barRows = () => page.evaluate(() => ({ lines: new Set(Array.from(document.querySelectorAll('.top .ctl > *')).filter((n) => n.offsetParent).map((n) => Math.round(n.getBoundingClientRect().bottom))).size, brand: !!document.querySelector('.top .brand').offsetParent }));
+      for (const l of ['de', 'en']) {
+        await lang(l);
+        for (const w of [900, 1100, 1280, 1359]) {
+          await page.setViewportSize({ width: w, height: 900 });
+          await page.selectOption('#freEngine', 'both'); await settle(120); const g = await barRows();
+          if (g.lines > 2 || g.brand) tall.push(`${l}, ${w} px: the controls stand on ${g.lines} lines${g.brand ? ', below the title' : ''}`);
+        }
+      }
+      await lang('de'); await page.selectOption('#freEngine', 'both'); await page.setViewportSize({ width: 1280, height: 900 }); await settle(200);
+      check(!tall.length, tag('from 900 to 1359 px the toolbar is at most two rows while comparing (the title gives way), in German and English'), tall.join('; '));
     }
     await engine('milp');
 
@@ -531,7 +542,9 @@ async function inBrowser(name) {
      result stays; once the inputs are corrected the next press calculates;
    - step by step: with a current FIFORev result and with the method FIFORev it says why and runs nothing; with "both" it
      runs the comparison and opens on the optimiser's result; then, with FIFORev's result picked, it points to the picker;
-   - the retirement example with "both" (FIFORev refuses it): the optimiser runs alone and goes on to the rate scenarios. */
+   - the retirement example with "both" (FIFORev refuses it): the optimiser runs alone and goes on to the rate scenarios;
+   - a comparison in which FIFORev fails: the optimiser's plan, and the failed method named above the key figures;
+   - a start date that does not fit a plan's balance date: refused at the field. */
 async function runEnds(browser, url, tag) {
   section(tag('Runs that are cancelled or fail, and step by step'));
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -630,6 +643,26 @@ async function runEnds(browser, url, tag) {
     const m12 = await page.evaluate(() => ({ refusal: !document.getElementById('freRefusal').classList.contains('hide'), engines: !!LP.views.RS.engines, phase: LP.views.RS.phase, rows: Object.keys(LP.app.view ? LP.app.view.scen : {}).length }));
     check(scen && m12.refusal && !m12.engines, tag('ruhestand with "both": FIFORev refuses, the optimiser runs alone and compares the rate scenarios by itself'), JSON.stringify(m12));
     await page.evaluate(() => LP.app.abortRun()); await idle(60000);
+
+    // a comparison in which FIFORev fails and the optimiser gives a plan: the reason stands above the key figures too
+    await page.evaluate(() => { const st = LP.presets.demo(); st.products[0].rate = 150; LP.app.applyState(st); }); await settle(300);
+    await engine('both', 'concurrent'); await page.click('#btnOptimize'); await settle(300);
+    const half = await idle() && await page.evaluate(() => { const A = LP.app, box = document.getElementById('freRefusal'), txt = box.classList.contains('hide') ? '' : box.textContent;
+      return { engine: A.view && A.view.engine, box: txt.slice(0, 200), ok: txt.includes(A.t('fre_nameFifo') + ': ' + A.t('fre_st_failed')) && txt.includes(A.t('fre_failShown')), err: !document.getElementById('verifyError').classList.contains('hide') }; });
+    check(!!half && half.engine === 'milp' && half.ok && !half.err, tag('a comparison in which FIFORev fails: the optimiser\'s plan is shown and the box above the key figures says which method failed'), JSON.stringify(half));
+
+    // a plan file's balance date (no field in the app): a start date before it, or more than ten years after it, is
+    // refused at the field with that reason, and what the editor leaves is a plan the next start reads
+    await page.evaluate(() => { const st = LP.presets.demo(); st.balanceAsOfDate = st.startDate; LP.app.applyState(st); }); await settle(300);
+    const setStart = (v) => page.evaluate((v) => { const A = LP.app, i = document.getElementById('in-start'); if (!i) return { none: true }; i.value = v; i.dispatchEvent(new Event('change', { bubbles: true }));
+      const e = document.getElementById('in-start-err'), want = A.t('fre_badStartBalance', { d: A.dateStr(LP.core.parseISO(A.state.balanceAsOfDate)) });
+      let plan = ''; try { LP.core.checkPlan(JSON.parse(JSON.stringify(A.state))); } catch (x) { plan = x.message; }
+      return { start: A.state.startDate, field: i.value, invalid: i.getAttribute('aria-invalid') === 'true', said: !!e && e.textContent === want, plan }; }, v);
+    const d0 = await page.evaluate(() => LP.app.state.startDate), early = await setStart('2026-11-01'), late = await setStart('2038-01-01'), fine = await setStart('2027-06-01');
+    bad = [];
+    for (const [name, r] of [['before the balance date', early], ['more than ten years after it', late]]) if (!(r.start === d0 && r.field === d0 && r.invalid && r.said && !r.plan)) bad.push(`${name}: ${JSON.stringify(r)}`);
+    if (!(fine.start === '2027-06-01' && !fine.invalid && !fine.plan)) bad.push(`a later start date: ${JSON.stringify(fine)}`);
+    check(!bad.length, tag('a start date that does not fit the plan\'s balance date is refused at the field with the reason, and the plan stays readable'), bad.join('; '));
     check(!errors.length, tag('runs that are cancelled or fail: no page errors'), errors.slice(0, 3).join(' | '));
   } catch (e) {
     check(false, tag('runs that are cancelled or fail'), e.message.split('\n')[0]);

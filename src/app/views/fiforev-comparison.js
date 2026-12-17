@@ -104,7 +104,10 @@
    return caps.map(capText).concat(caps.some(x=>x.id==='bank0')?[t('fre_capWhy')]:[]);
  }
  function drawNotes(){
-   const box=$('freRefusal');box.replaceChildren();box.classList.toggle('hide',!refusal);
+   // a comparison in which one method failed and the other gave a plan: the reason above the tiles too, not only in the details
+   const failed=!refusal&&current&&!current.running&&current.slots.some(s=>s.view)?current.slots.filter(s=>s.status==='failed'):[];
+   const box=$('freRefusal');box.replaceChildren();box.classList.toggle('hide',!refusal&&!failed.length);
+   if(failed.length)box.append(...failed.map(s=>el('div',{},el('strong',{text:V.engineName(s.kind)+': '+t('fre_st_failed')}),el('p',{text:slotDetail(s)}))),el('p',{text:t('fre_failShown')}));
    if(refusal){box.append(el('strong',{text:t('fre_refuseTitle')}),reasons(refusal.issues),el('p',{text:(refusal.both?t('fre_refuseShown'):t('fre_refuseNothing'))+' '+t('fre_refuseFix',{m:t('fre_optMilp')})}));}
    const v=A.view,note=$('freNote'),lines=v&&v.engine==='fifo'&&v.diagnostics&&v.diagnostics.notes?capNotes(v):[];
    note.replaceChildren();note.classList.toggle('hide',!lines.length);

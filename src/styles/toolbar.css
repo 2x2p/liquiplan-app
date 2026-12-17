@@ -86,10 +86,10 @@
   #app:not(.wiz):not(.blank) #btnMenu svg { display: block; }
   #app:not(.wiz):not(.blank) #btnMenu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 1360px) { /* the title gives way only where the row would otherwise wrap: the page is at most 1680 px wide */
-  #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { display: none; }
-  #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .top .ctl { margin-left: auto; }
-}
+/* while two methods are compared the title gives way: from 1360 px that keeps the one row (the page is at most 1680 px
+   wide), below it the row of the title is saved, so that the comparison is no taller than a single method */
+@media (min-width: 721px) { #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { display: none; } }
+@media (min-width: 1360px) { #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .top .ctl { margin-left: auto; } }
 @media (min-width: 721px) and (pointer: fine) {
   .menu-pop button { padding: 5px 9px; }
   .menu-pop .menu-heading { padding: 5px 9px 2px; }
