@@ -33,16 +33,44 @@
   var lad = { mode: null, year: null, open: null };
   A.lad = lad;
   // the spreadsheet download (export.js) is offered only for a result that matches the inputs; otherwise the button says why
-  function xlsxBlock() { if (A.view && A.view.engine === 'fifo') return 'fre_xlsxFifo'; if(A.view && (A.view.P.creditMonths||A.view.P.products.some(function(p){return p.conv==='quarterly'||(p.releaseOffsets||[]).some(Boolean);})||A.view.P.existing.some(function(x){return x.payoutMode!=='legacy'||x.contractT!==x.t;})))return 'fre_xlsxPending'; return A.busy ? 'lx_busy' : !A.view ? (A.lastError ? 'v_hint' : 'lx_none') : A.stale ? 'lx_stale' : null; }
+  /* What in a plan of the optimiser neither spreadsheet can show yet, as sentences that name the products and holdings:
+     a product compounding quarterly; a payout that reaches the current account only in a later month than its
+     maturity (processing or transfer days); credit dates for the overnight money; a holding with its own contract
+     opening or final payout. Empty when the spreadsheets can show the plan. */
+  function xlsxPending(P) {
+    var out = [], names = function (list) { return list.map(function (s) { return t('imp_q', { s: s }); }).filter(function (s, i, a) { return a.indexOf(s) === i; }).join(', '); };
+    var hold = function (x) { return x.label || t('newExist'); }, prod = function (p) { return V.depName(p.bank, p.label) || t('fg') + ' ' + p.term + ' ' + t('months_short'); };
+    var q = P.products.filter(function (p) { return p.conv === 'quarterly'; }).map(prod);
+    var late = P.products.filter(function (p) { return (p.releaseOffsets || []).some(Boolean); }).map(prod).concat(P.existing.filter(function (x) { return x.contractT !== x.t; }).map(hold));
+    var open = P.existing.filter(function (x) { return x.payoutMode === 'contract'; }).map(hold), paid = P.existing.filter(function (x) { return x.payoutMode === 'exact'; }).map(hold);
+    if (q.length) out.push(t('fre_xlsxQuarterly', { p: names(q) }));
+    if (late.length) out.push(t('fre_xlsxRelease', { p: names(late) }));
+    if (P.creditMonths) out.push(t('fre_xlsxCredit'));
+    if (open.length) out.push(t('fre_xlsxOpening', { p: names(open) }));
+    if (paid.length) out.push(t('fre_xlsxPayout', { p: names(paid) }));
+    return out;
+  }
+  function xlsxBlock() { if (A.view && A.view.engine === 'fifo') return 'fre_xlsxFifo'; if (A.view && xlsxPending(A.view.P).length) return 'fre_xlsxPending'; return A.busy ? 'lx_busy' : !A.view ? (A.lastError ? 'v_hint' : 'lx_none') : A.stale ? 'lx_stale' : null; }
+  // the reason in words: for a plan the spreadsheets cannot show yet, the lead-in and what in this plan is the cause
+  function xlsxWhy(why) { if (why !== 'fre_xlsxPending') return t(why); var c = xlsxPending(A.view.P); return t('fre_xlsxPending') + ' ' + t(c.length > 1 ? 'fre_xlsxWhyN' : 'fre_xlsxWhy', { c: c.join('; ') }); }
   function syncXlsx() {
     var b = $('ladXlsx'); if (!b) return;
-    var why = xlsxBlock();
-    b.setAttribute('aria-disabled', why ? 'true' : 'false'); b.title = why ? t(why) : t('lx_aria');
-    b.setAttribute('aria-label', why ? t('lx_aria') + '. ' + t(why) : t('lx_aria'));
+    var why = xlsxBlock(), text = why && xlsxWhy(why);
+    b.setAttribute('aria-disabled', why ? 'true' : 'false'); b.title = why ? text : t('lx_aria');
+    b.setAttribute('aria-label', why ? t('lx_aria') + '. ' + text : t('lx_aria'));
     var m = $('btnDlXlsx'), no = why === 'fre_xlsxFifo' || why === 'fre_xlsxPending'; // the full workbook in the menu: the same reason
-    if (m) { m.setAttribute('aria-disabled', no ? 'true' : 'false'); if (no) m.title = t(why); else m.removeAttribute('title'); }
+    if (m) { m.setAttribute('aria-disabled', no ? 'true' : 'false'); if (no) m.title = text; else m.removeAttribute('title'); }
   }
-  A.ladXlsxBlock = xlsxBlock; A.syncLadXlsx = syncXlsx;
+  A.ladXlsxBlock = xlsxBlock; A.syncLadXlsx = syncXlsx; A.ladXlsxWhy = function () { var why = xlsxBlock(); return why ? xlsxWhy(why) : ''; };
+  /* export.js (included after the views) refuses both downloads with the key above as its toast. For a plan the
+     spreadsheets cannot show yet, the toast names the cause instead: both downloads are wrapped once the page's
+     script has run. */
+  Promise.resolve().then(function () {
+    ['exportXlsx', 'exportLadderXlsx'].forEach(function (k) {
+      var f = A[k]; if (typeof f !== 'function') return;
+      A[k] = function () { if (xlsxBlock() === 'fre_xlsxPending') { A.toast(xlsxWhy('fre_xlsxPending'), true); return Promise.resolve(); } return f.apply(this, arguments); };
+    });
+  });
   function renderLadder() {
     syncXlsx();
     var v = A.view, g = $('gantt'), leg = $('ladderLegend'); g.innerHTML = ''; leg.innerHTML = ''; $('trancheDetail').innerHTML = ''; $('ladYears').innerHTML = '';
@@ -52,7 +80,7 @@
     $('ladYear').setAttribute('aria-pressed', lad.mode === 'year'); $('ladAll').setAttribute('aria-pressed', lad.mode === 'all');
     $('ladPager').classList.toggle('hide', lad.mode !== 'year' || !v);
     g.style.width = ''; g.className = 'gantt' + (lad.mode === 'year' ? ' yv' : '');
-    if (!v) { g.appendChild(el('div', { class: 'empty', text: t(A.lastError ? 'v_hint' : (A.busy ? 's_solving' : 'k_notRun')) })); return; }
+    if (!v) { g.appendChild(el('div', { class: 'empty', text: A.lastError ? t('v_hint') : A.busy ? V.busyText() : t('k_notRun') })); return; }
     var P = v.P, sim = v.sim, trs = sim.tranches.slice().sort(function (a, b) { return a.start - b.start || a.due - b.due; });
     if (!trs.length) { $('ladPager').classList.add('hide'); g.appendChild(el('div', { class: 'empty', text: P.products.length ? t('a_none') : t('noProducts') })); return; }
     if (lad.mode === 'year') ladderYear(P, sim, trs, g); else ladderAll(P, sim, trs, g);
