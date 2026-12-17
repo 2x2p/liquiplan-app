@@ -11,6 +11,10 @@ details.grp > summary:hover { background: var(--surface-2); }
 .f input, .f select { width: 100%; min-width: 0; color: var(--input); }
 .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
+/* a field with its hint right below it (a holding's contract fold): the two columns start at the top */
+.f2.f2-hints { align-items: start; }
+.f-hinted { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.f-hinted > p { margin: 0; }
 .rows { display: grid; gap: 8px; }
 .rowcard { border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--surface-2); }
 .rowcard .f2, .rowcard .f3 { gap: 8px; }

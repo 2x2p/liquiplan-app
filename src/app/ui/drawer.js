@@ -13,6 +13,7 @@
     } else if (!o.type || o.type === 'number') inp = A.numField({ id: id, value: o.value, min: o.min, max: o.max, eur: o.eur, blank: o.value == null, empty: Object.prototype.hasOwnProperty.call(o, 'empty') ? o.empty : 0, noNeg: o.noNeg, bad: o.bad }, o.set);
     else inp = el('input', { id: id, type: o.type, value: o.value == null ? '' : o.value });
     if (o.inputmode) inp.setAttribute('inputmode', o.inputmode); // a field without a minimum that still takes no minus sign (it refuses negatives itself)
+    if (o.bad) inp.setAttribute('data-bad', o.bad); // the words for refused text, also below the field once it is flagged
     if (o.type && o.type !== 'number') inp.addEventListener('change', function () { o.set(inp.value); });
     return el('label', { class: 'f', for: id }, el('span', { html: o.label }), inp);
   }
@@ -41,16 +42,26 @@
     n.textContent = msg; inp.setAttribute('aria-describedby', id);
   }
   A.refuse = function (inp, msg, prev) { if (prev !== undefined) inp.value = prev; inp.setAttribute('aria-invalid', 'true'); note(inp, msg); A.toast(msg, true); };
+  /* A field already flagged gets text that is no number at all ("abc" after a refused "-1"): the number field refuses it
+     on its own, before the field's check runs. The message below the field then quotes what was just typed (in the
+     words of the field's check where it has its own, data-bad), and the field shows the value that stays. */
+  document.addEventListener('change', function (e) {
+    var inp = e.target, n = inp && inp.id && document.getElementById(inp.id + '-err');
+    if (!n || inp.getAttribute('aria-invalid') !== 'true' || inp.value.trim() === '' || A.parseNum(inp.value) === A.parseNum(inp.value)) return;
+    n.textContent = t(inp.getAttribute('data-bad') || 'n_bad', { v: inp.value.slice(0, 24) });
+    if (inp.hasAttribute('data-kept')) inp.value = inp.getAttribute('data-kept');
+  });
   A.accept = function (inp) { inp.removeAttribute('aria-invalid'); note(inp, null); };
   // processing, transfer and notice days: whole days from 0 to 365, as both calculations require
   A.validDays = function (v) { return typeof v === 'number' && isFinite(v) && Math.round(v) === v && v >= 0 && v <= 365; };
   // a number field of days: `get` reads the stored value, `set` stores a valid one; anything else is refused at the field
   A.daysInput = function (o) { // o: { id, value, get(), set(v), zeroBlank (0 is shown as an empty field, as in the wizard) }
+    var kept = function () { var was = +o.get() || 0; return o.zeroBlank && !was ? '' : A.numStr(was); };
     var inp = A.numField({ id: o.id, value: o.value, blank: o.zeroBlank && !+o.value, empty: 0 }, function (v) {
-      if (!A.validDays(v)) { var was = +o.get() || 0; A.refuse(inp, t('fre_badDays', { v: A.numStr(v) }), o.zeroBlank && !was ? '' : A.numStr(was)); return; }
+      if (!A.validDays(v)) { A.refuse(inp, t('fre_badDays', { v: A.numStr(v) }), kept()); inp.setAttribute('data-kept', kept()); return; }
       A.accept(inp); o.set(v);
     });
-    inp.setAttribute('inputmode', 'numeric'); return inp;
+    inp.setAttribute('inputmode', 'numeric'); inp.setAttribute('data-bad', 'fre_badDays'); return inp;
   };
   // A holding's opening date: before its maturity and no later than the plan's start date. Returns the reason, or ''.
   A.openingProblem = function (opening, maturity, start) {
@@ -320,21 +331,20 @@
     /* A holding's contract: opening date, interest convention, final payout and processing days. Only values both
        calculations accept are stored (see A.openingProblem, A.validDays); the rest is refused at the field. */
     function holdingFields(x, xid) {
-      return [el('div', { class: 'f2' }, field({ id: xid + 'opening', label: t('fre_opening'), type: 'date', value: x.startDate || '', set: function (v) {
+      // each hint directly below its field: in two columns side by side, in one column (narrow panels) one after the other
+      var hinted = function (f, hint) { return el('div', { class: 'f-hinted' }, f, hint ? el('p', { class: 'small muted', text: hint }) : null); };
+      return [el('div', { class: 'f2 f2-hints' }, hinted(field({ id: xid + 'opening', label: t('fre_opening'), type: 'date', value: x.startDate || '', set: function (v) {
           var inp = $(xid + 'opening'), why = A.openingProblem(v, x.maturity, A.state.startDate);
           if (why) { A.refuse(inp, why, x.startDate || ''); return; }
           A.accept(inp); touch(function () { if (v) x.startDate = v; else delete x.startDate; });
-        } }),
-        field({ id: xid + 'conv', label: t('f_conv'), type: 'select', value: x.conv || 'simple', options: ['simple', 'annual', 'compound', 'quarterly'].map(function (v) { return [v, t('conv_' + v)]; }), set: function (v) { touch(function () { x.conv = v; }); } })),
-        el('p', { class: 'small muted', text: t('fre_openingHint') }),
-        el('div', { class: 'f2' }, field({ id: xid + 'payout', label: t('fre_payout'), value: x.maturityValue, empty: null, eur: true, inputmode: 'decimal', set: function (v) {
-          var inp = $(xid + 'payout');
-          if (v != null && !(v >= 0)) { A.refuse(inp, t('fre_badPayout', { v: A.numStr(v, true) }), x.maturityValue == null ? '' : A.numStr(x.maturityValue, true)); return; }
+        } }), t('fre_openingHint')),
+        hinted(field({ id: xid + 'conv', label: t('f_conv'), type: 'select', value: x.conv || 'simple', options: ['simple', 'annual', 'compound', 'quarterly'].map(function (v) { return [v, t('conv_' + v)]; }), set: function (v) { touch(function () { x.conv = v; }); } }))),
+        el('div', { class: 'f2 f2-hints' }, hinted(field({ id: xid + 'payout', label: t('fre_payout'), value: x.maturityValue, empty: null, eur: true, inputmode: 'decimal', bad: 'fre_badPayout', set: function (v) {
+          var inp = $(xid + 'payout'), kept = x.maturityValue == null ? '' : A.numStr(x.maturityValue, true);
+          if (v != null && !(v >= 0)) { A.refuse(inp, t('fre_badPayout', { v: A.numStr(v, true) }), kept); inp.setAttribute('data-kept', kept); return; }
           A.accept(inp); touch(function () { if (v == null) delete x.maturityValue; else x.maturityValue = v; });
-        } }),
-        el('label', { class: 'f', for: xid + 'proc' }, el('span', { text: t('q08c') }), A.daysInput({ id: xid + 'proc', value: x.procDays || 0, get: function () { return x.procDays; }, set: function (v) { touch(function () { x.procDays = v; }); } }))),
-        el('p', { class: 'small muted', text: t('fre_payoutHint') }),
-        el('p', { class: 'small muted', text: t('w_procTip') })];
+        } }), t('fre_payoutHint')),
+        hinted(el('label', { class: 'f', for: xid + 'proc' }, el('span', { text: t('q08c') }), A.daysInput({ id: xid + 'proc', value: x.procDays || 0, get: function () { return x.procDays; }, set: function (v) { touch(function () { x.procDays = v; }); } })), t('w_procTip')))];
     }
     body.appendChild(group('exist', t('grp_exist'), isOpen('exist', false), [A.noBankHint(), el('div', { class: 'rows' }, exRows),
       el('button', { class: 'btn sm', type: 'button', text: t('add'), onclick: function () { touch(function (st) { st.existing.push({ id: 'e' + Date.now().toString(36), label: t('newExist'), type: 'festgeld', bank: st.banks.length ? st.banks[0].name : '', bankId: st.banks.length ? st.banks[0].id : undefined, amount: 10000, rate: 2, maturity: C.iso(C.parseISO(st.startDate).y + 1, C.parseISO(st.startDate).m, 15) }); }, true); } })]));

@@ -92,11 +92,12 @@
       if (why) { A.refuse(opening, why, r.startDate || ''); return; }
       A.accept(opening); change(function () { if (v) r.startDate = v; else delete r.startDate; });
     }, { type: 'date', id: 'wfreStart' + i });
-    var payout = A.numField({ id: 'wfrePayout' + i, value: r.maturityValue, blank: r.maturityValue == null, empty: null, eur: true }, function (v) {
-      if (v != null && !(v >= 0)) { A.refuse(payout, t('fre_badPayout', { v: A.numStr(v, true) }), r.maturityValue == null ? '' : A.numStr(r.maturityValue, true)); return; }
+    var payout = A.numField({ id: 'wfrePayout' + i, value: r.maturityValue, blank: r.maturityValue == null, empty: null, eur: true, bad: 'fre_badPayout' }, function (v) {
+      var kept = r.maturityValue == null ? '' : A.numStr(r.maturityValue, true);
+      if (v != null && !(v >= 0)) { A.refuse(payout, t('fre_badPayout', { v: A.numStr(v, true) }), kept); payout.setAttribute('data-kept', kept); return; }
       A.accept(payout); change(function () { if (v == null) delete r.maturityValue; else r.maturityValue = v; });
     });
-    payout.setAttribute('inputmode', 'decimal');
+    payout.setAttribute('inputmode', 'decimal'); payout.setAttribute('data-bad', 'fre_badPayout'); // refused text: drawer.js quotes it below the field
     var proc = A.daysInput({ id: 'wq08c' + i, value: r.procDays, zeroBlank: true, get: function () { return r.procDays; }, set: function (v) { change(function () { r.procDays = v; }); } });
     proc.placeholder = '3';
     var d = el('details', { class: 'wiz-more', open: open }, el('summary', { text: t('fre_holdMore') }),
