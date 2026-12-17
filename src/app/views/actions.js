@@ -45,7 +45,7 @@
   }
   function renderActions() {
     var v = A.view, box = $('acts'), st = $('actStanding'); box.innerHTML = ''; st.innerHTML = '';
-    if (!v) { st.classList.add('hide'); box.appendChild(el('div', { class: 'empty', text: t(A.lastError ? 'v_hint' : (A.busy ? 's_solving' : 'k_notRun')) })); return; }
+    if (!v) { st.classList.add('hide'); box.appendChild(el('div', { class: 'empty', text: A.lastError ? t('v_hint') : A.busy ? V.busyText() : t('k_notRun') })); return; }
     st.classList.remove('hide');
     var P = v.P, prev = C.ymOf(P.idx0 - 1), d0 = C.penultimateBusinessDay(prev.y, prev.m), mi = 0;
     if (C.cmpDate(d0, P.start) < 0) { var cur = C.ymOf(P.idx0); d0 = C.penultimateBusinessDay(cur.y, cur.m); mi = Math.min(1, P.H - 1); }

@@ -489,16 +489,33 @@
   }
 
   // ---------- entering and leaving ----------
+  /* Step by step belongs to the optimiser's plans. Why it is not available now, or null: with a current result from
+     FIFORev on screen (pointing to "Angezeigtes Ergebnis" when the same comparison holds the optimiser's), and without a
+     current result when the next run would not include the optimiser (method FIFORev). Otherwise a current result of the
+     optimiser opens at once, and without one "Optimieren" runs first. */
+  function blocked() {
+    if (A.view && !A.stale) return A.view.engine === 'fifo' ? (A.comparisonHas && A.comparisonHas('milp') ? 'fre_rpSwitch' : 'fre_rpFifo') : null;
+    return A.engineChoice && A.engineChoice() === 'fifo' ? 'fre_rpMethod' : null;
+  }
+  function reason(why) { return t(why, { m: t('fre_optMilp'), b: t('fre_both'), v: t('fre_view') }); } // the option and control names as the toolbar shows them
   function sync() { // the toolbar button (and the other entry points): label, state, what a click will do
     var b = $('btnReplay'); if (!b) return;
-    var need = !A.view || !!A.stale, lab = b.querySelector('span'), key = S.on ? 'analysis' : 'rp_btn', name = S.on ? t('analysis') : t(need ? 'rp_btnRun' : 'rp_btn');
+    /* Not available: the button stays focusable and says why, on hover and on a tap (touch devices have no hover),
+       as the ladder's download does. Without anything to plan with it is disabled, like "Optimieren". */
+    var why = S.on ? null : blocked();
+    var need = (!A.view || !!A.stale) && !why, lab = b.querySelector('span'), key = S.on ? 'analysis' : 'rp_btn', name = S.on ? t('analysis') : t(need ? 'rp_btnRun' : 'rp_btn');
     lab.setAttribute('data-i18n', key); lab.textContent = t(key);
-    var fifo = !!(A.view && A.view.engine === 'fifo'); // a plan from FIFORev has no step-by-step view: the button says why
-    b.disabled = !S.on && (!hasData(A.state) || fifo); // same condition as "Optimieren"
-    if (S.on) b.removeAttribute('title'); else b.title = fifo ? t('fre_rpFifo') : name;
-    b.setAttribute('aria-label', fifo && !S.on ? name + '. ' + t('fre_rpFifo') : name);
+    b.disabled = !S.on && !hasData(A.state);
+    b.setAttribute('aria-disabled', why ? 'true' : 'false');
+    if (S.on) b.removeAttribute('title'); else b.title = why ? reason(why) : name;
+    b.setAttribute('aria-label', why ? name + '. ' + reason(why) : name);
     var others = [$('btnReplayM')].concat(Array.prototype.slice.call(document.querySelectorAll('.rp-link')));
-    others.forEach(function (n) { if (!n) return; if (fifo) { n.disabled = true; n.title = t('fre_rpFifo'); } else { n.disabled = false; if (need) n.title = t('rp_btnRun'); else n.removeAttribute('title'); } });
+    others.forEach(function (n) {
+      if (!n) return;
+      n.disabled = !hasData(A.state); n.setAttribute('aria-disabled', why ? 'true' : 'false');
+      if (why) { n.title = reason(why); n.setAttribute('aria-label', t('rp_see') + '. ' + reason(why)); }
+      else { n.removeAttribute('aria-label'); if (need) n.title = t('rp_btnRun'); else n.removeAttribute('title'); }
+    });
   }
   function show() {
     if (!S.on) { S.y = window.pageYOffset || 0; S.on = true; }
@@ -520,14 +537,16 @@
   }
   function open() {
     if (S.on) { go(0); return; }
-    if (!hasData(A.state)||A.view?.engine==='fifo') return;
+    if (!hasData(A.state)) return;
+    var why = blocked(); if (why) { A.toast(reason(why)); return; } // not for this plan or this method: say why
     if (A.view && !A.stale && !A.busy) { show(); return; }
-    A.run(); S.want = A.runId; // optimise first; runDone opens the page once the whole run has finished
+    if (A.busy) return;
+    A.run(); S.want = A.runId; // optimise first (a comparison too); runDone opens the page on the optimiser's plan once the whole run has finished
   }
-  function runDone(id) { // called by the pipeline after a run completed (not after a cancelled or failed one)
+  function runDone(id) { // called after a run completed (not after a cancelled or failed one), by the pipeline and by a comparison
     if (S.want == null || S.want !== id) return;
     S.want = null;
-    setTimeout(function () { if (A.runId === id && A.view && !A.stale && !A.busy && !S.on && !(A.wizard && A.wizard.open)) show(); }, 500); // after the progress dialog has closed
+    setTimeout(function () { if (A.runId === id && A.view && A.view.engine !== 'fifo' && !A.stale && !A.busy && !S.on && !(A.wizard && A.wizard.open)) show(); }, 500); // after the progress dialog has closed
   }
 
   $('btnReplay').onclick = function () { if (S.on) close(); else open(); };
@@ -555,4 +574,5 @@
   window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (S.on && window.innerWidth !== S.w) render(); }, 160); }); // the strip's labels and the phone list follow the width
 
   R.open = open; R.close = close; R.render = render; R.isOpen = function () { return S.on; }; R.sync = sync; R.runDone = runDone;
+  R.pending = function () { return S.want; }; // the run after which the page is to open (a comparison then shows the optimiser's result)
 })();

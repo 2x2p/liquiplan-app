@@ -23,7 +23,7 @@
     }
     STRATS.forEach(function (s) {
       var sm = sims && sims[s[0]], T = sm ? sm.Tstar : null, H = P ? P.H : 0;
-      var big = !sm ? '–' : T < 0 ? t('k_months', { n: 0 }) : (T >= H - 1 ? '≥ ' : '') + t('k_months', { n: T + 1 });
+      var big = !sm ? '–' : T < 0 ? t('k_months', { n: 0 }) : (T >= H - 1 ? '≥ ' : '') + V.monthsText(T + 1);
       var reach = !sm ? '' : T < 0 ? t('k_none') : t('str_reach') + ' ' + (T >= H - 1 ? '≥ ' : '') + mLabel(P, T, true);
       box.appendChild(el('div', { class: 'strat' },
         el('div', { class: 'strat-h' }, el('i', { style: 'border-top-color:' + A.css(s[2]) }), el('span', { text: V.planLabel(s[1]) })),

@@ -6,7 +6,8 @@
   function renderGrid() {
     var v = A.view, tb = $('gridTable'), st = A.state, focusId = document.activeElement && document.activeElement.id;
     tb.innerHTML = '';
-    var P = v ? v.P : C.prepare(st), sim = v ? v.sim : null;
+    var P = v ? v.P : null, sim = v ? v.sim : null;
+    if (!P) { try { P = C.prepare(st); } catch (e) { tb.appendChild(el('tbody', null, el('tr', null, el('td', { class: 'l muted', text: t('err_title') })))); return; } } // inputs that cannot be calculated: the box above the tiles says why
     var heads = ['g_month', 'g_recIn', 'g_recOut', 'g_one', 'g_mat', 'g_need', 'g_xNeed', 'g_xIn', 'g_min', 'g_net', 'g_liq', 'g_lock', 'g_status'];
     tb.appendChild(el('thead', null, el('tr', null, heads.map(function (h) { return el('th', { html: h === 'g_min' ? A.term('sockel', t(h)) : esc(t(h)) }); }))));
     var body = el('tbody');
