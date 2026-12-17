@@ -16,11 +16,12 @@
   function renderScen() {
     syncCompareButton();
     var v = A.view, leg = $('scenLegend'), tb = $('scenTable'); leg.innerHTML = ''; tb.innerHTML = '';
+    $('scenHint').textContent = V.planLabel('scenHint'); // FIFORev's rows are calculated, not optimised
     var cols = [['leg_opt', '--c-opt'], ['leg_tg', '--c-tg'], ['leg_naive', '--c-naive']];
     cols.forEach(function (c) { leg.appendChild(el('span', { html: '<i style="background:' + A.css(c[1]) + '"></i>' + esc(V.planLabel(c[0])) })); });
     var ch = chart('chartScen');
     if (!v) { if (ch) ch.clear(); return; }
-    var head = el('tr', null, [t('sc_col'), t('sc_T'), t('sc_Ttg'), t('sc_Tnv'), t('sc_int'), t('sc_gTG'), t('sc_gNv')].map(function (h, i) { return el('th', { class: i ? '' : 'l', text: h }); }));
+    var head = el('tr', null, [t('sc_col'), V.planLabel('sc_T'), t('sc_Ttg'), t('sc_Tnv'), t('sc_int'), t('sc_gTG'), t('sc_gNv')].map(function (h, i) { return el('th', { class: i ? '' : 'l', text: h }); }));
     if (C.hasBankCaps(v.P)) tb.appendChild(el('caption', { class: 'small muted', text: t('bim_naiveUnconstrained') }));
     tb.appendChild(el('thead', null, head));
     var body = el('tbody'), names = [], d = [[], [], []], P = v.P;

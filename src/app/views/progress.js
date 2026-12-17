@@ -76,7 +76,7 @@
   }
   function paintEngines(list) {
     var c=RS.engines, finished=!!c.finished;
-    $('runTitle').textContent=finished?t('r_done'):c.phase==='rates'?t('r_titleScen'):t('r_title');
+    $('runTitle').textContent=finished?t('r_done'):c.phase==='rates'?t('r_titleScen'):t(c.slots.length>1?'fre_runTitleBoth':c.slots[0]&&c.slots[0].kind==='fifo'?'fre_runTitleFifo':'r_title'); // FIFORev calculates, it does not optimise
     $('runStep').classList.toggle('compact-status',c.phase==='main');
     $('runStep').textContent=c.phase==='rates'?(c.rateLabel||t('r_scen')):c.phase==='output'?t('fre_runPrepare'):t('fre_runCalc');
     // One overall progress bar. Engine rows show status and independent clocks, not duplicate bars.
@@ -100,7 +100,7 @@
       if(r.row.className!==st)r.row.className=st;
       if(active)r.row.setAttribute('aria-current','step');else r.row.removeAttribute('aria-current');
       var single=c.slots.length===1;
-      var timed=!single&&s.status!=='queued'&&s.status!=='refused'; // a method that has not run shows no time
+      var timed=!single&&s.status!=='queued'&&s.status!=='refused'&&s.status!=='skipped'; // a method that has not run shows no time
       var title=V.engineName(s.kind)+(single&&running?'':' · '+label)+(timed?' · ':'');
       r.clock.classList.toggle('hide',!timed);
       if(r.name.nodeValue!==title)r.name.nodeValue=title;

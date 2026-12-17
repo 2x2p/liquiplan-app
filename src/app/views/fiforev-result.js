@@ -38,10 +38,10 @@
    const maturities=r.ledger.filter(e=>e.type==='local maturity available');
    const remains=Object.entries(r.cash||{}).filter(([,a])=>a>0),used=new Set();
    const accountOf=(row,list)=>{const hit=list.find(([id,a])=>!used.has(id)&&acc.nativeLabel(id)===row[2]&&(a==null||Math.round(row[4]*100)===a));if(hit){used.add(hit[0]);return ref(hit[0]);}return {bank:row[2]};};
-   let oi=0,mi=0;
+   let oi=0,mi=0;const booked=new Map(); // a placement or maturity row and its ledger entry
    for(const row of native){
-     if(row[1]==='placement'){const e=opens[oi++];if(!e||row[0]!== (e.placementDate||e.date)||Math.round(row[4]*100)!==e.amount)throw Error('FIFORev placement instruction mismatch');const f=funding.get(e.id),out=[...row],meta={instructionDate:row[0],openingDate:e.date,placementId:e.id,role:'placement',fromRef:ref(f?f.to:e.from),toRef:Object.assign({},ref(e.to),{product:product(e.productId)||{label:'',term:e.termMonths}}),viaRefs:acc.viaText(row[3])};if(f){meta.originalFundingSource=row[2];meta.fundingFromId=f.from;meta.fundingToId=f.to;meta.fundingSettlementDate=f.arrival;out[2]=label(f.to);}rows.push([...out,meta]);}
-     else if(row[1]==='maturity'){const e=maturities[mi++];if(!e||row[0]!==e.date||Math.round(row[4]*100)!==e.amount)throw Error('FIFORev maturity instruction mismatch');rows.push([...row,{settlementDate:e.arrival||e.date,role:'automatic-maturity',fromRef:ref(e.from),toRef:ref(e.to)||ref(e.from),viaRefs:acc.viaText(row[3])}]);}
+     if(row[1]==='placement'){const e=opens[oi++];if(!e||row[0]!== (e.placementDate||e.date)||Math.round(row[4]*100)!==e.amount)throw Error('FIFORev placement instruction mismatch');const f=funding.get(e.id),out=[...row],meta={instructionDate:row[0],openingDate:e.date,placementId:e.id,role:'placement',fromRef:ref(f?f.to:e.from),toRef:Object.assign({},ref(e.to),{product:product(e.productId)||{label:'',term:e.termMonths}}),viaRefs:acc.viaText(row[3])};if(f){meta.originalFundingSource=row[2];meta.fundingFromId=f.from;meta.fundingToId=f.to;meta.fundingSettlementDate=f.arrival;out[2]=label(f.to);}rows.push([...out,meta]);booked.set(rows.at(-1),e);}
+     else if(row[1]==='maturity'){const e=maturities[mi++];if(!e||row[0]!==e.date||Math.round(row[4]*100)!==e.amount)throw Error('FIFORev maturity instruction mismatch');rows.push([...row,{settlementDate:e.arrival||e.date,role:'automatic-maturity',fromRef:ref(e.from),toRef:ref(e.to)||ref(e.from),viaRefs:acc.viaText(row[3])}]);booked.set(rows.at(-1),e);}
      else if(row[1]==='remains')rows.push([...row,{role:row[1],fromRef:accountOf(row,remains)}]);
      else if(row[1]==='closure'&&row[4]===0)rows.push([...row,{role:row[1],fromRef:accountOf(row,[...savings.keys()].map(id=>[id,null]))}]);
    }
@@ -70,7 +70,18 @@
      rows.push([e.date,'withdrawal',label(e.from),null,eur(e.amount),null,eur(e.lockedTotal),{instructionDate:e.date,debitDate:e.date,role:'external-payment',external:true,paymentName:e.name,requiredAmount:eur(e.required??e.amount),uncoveredAmount:eur(e.uncovered??0),fromRef:ref(e.from)}]);
    }
    const order={maturity:0,withdrawal:1,transfer:1,'top up funds':1,closure:1,placement:2,remains:3};
-   return rows.sort((a,b)=>a[0].localeCompare(b[0])||(order[a[1]]??2)-(order[b[1]]??2));
+   rows.sort((a,b)=>a[0].localeCompare(b[0])||(order[a[1]]??2)-(order[b[1]]??2));
+   /* "Locked" after each row's own action, in the order of the list. The engine's lockedTotal is the principal of all
+      open deposits right after a ledger entry, in the order the engine books them; the list groups the funding legs of
+      one day into one transfer and puts transfers before that day's placements, so a transfer would show the figure
+      after placements booked before its last leg. Only placements and maturities change the figure: each row adds
+      its own change, starting from the existing deposits. */
+   const start=(r.viewContracts||[]).filter(x=>x.kind==='existing').reduce((n,x)=>n+x.principal,0),before=new Map();let prev=start;
+   for(const e of r.ledger){before.set(e,prev);if(e.lockedTotal!=null)prev=e.lockedTotal;}
+   const change=e=>e&&e.lockedTotal!=null?e.lockedTotal-before.get(e):0;
+   let locked=start;
+   for(const row of rows){locked+=change(booked.get(row));row[6]=eur(locked);}
+   return rows;
  }
  /* What the engine reports beyond the plan, as numbers and dates for the views to put into sentences. T: the last
     month covered by the app's rule; a funding checkpoint or a reserve day counts as inside when it falls in a covered month. */

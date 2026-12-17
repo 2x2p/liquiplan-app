@@ -33,14 +33,20 @@
 //      a badge that shows no failure;
 //  10. the comparison ("both") on the demo: both results arrive, the picker switches without a new calculation, the
 //      details panel shows the months of each single run and FIFORev's own count, and both plans equal their single runs;
-//  11. no sideways overflow at 360, 768 and 1440 px in the analysis, the wizard, the step-by-step view, the handbook, the
+//  11. runs that end otherwise, in a page of their own: a cancel (button and Escape) for each method, with and without an
+//      earlier result, shows no error and puts the badge back; inputs prepare() refuses end every method's run with the
+//      holding named in German and English, the earlier result kept, and the next press calculating; an out-of-date
+//      FIFORev result fades with its notes; step by step says why it is not available for a FIFORev plan or the method
+//      FIFORev, and with "both" runs and opens on the optimiser's result; the retirement example with "both" (FIFORev
+//      refuses it) is the optimiser's run with its rate scenarios;
+//  12. no sideways overflow at 360, 768 and 1440 px in the analysis, the wizard, the step-by-step view, the handbook, the
 //      analysis with a FIFORev result, with FIFORev's refusal box and with the comparison's details panel open (German
 //      and English), and in the toolbar while comparing at 1280 px in both languages; the toolbar is one row from 1360
 //      to 1920 px, for one method and for two, in both languages; no gap between the handbook's pinned title and search
 //      while a chapter scrolls;
-//  12. the in-app self-test passes every line;
-//  13. README links into the code such as [`name()`](src/app/x.js#L42) point at a line that contains the name;
-//  14. CHANGELOG.md and the README's "What's new" are what scripts/changelog.mjs writes from the app's changelog.
+//  13. the in-app self-test passes every line;
+//  14. README links into the code such as [`name()`](src/app/x.js#L42) point at a line that contains the name;
+//  15. CHANGELOG.md and the README's "What's new" are what scripts/changelog.mjs writes from the app's changelog.
 //
 // --update-baseline rewrites both parts of scripts/baseline.json (the optimiser's "presets" and FIFORev's "fifo"); with
 // --browser=all every browser must give the same plans. scripts/check-fre.mjs is a quicker, offline run of the suites of
@@ -119,7 +125,7 @@ section('Node suites');
   });
 }
 
-// ---------- 4.–12. in the browser ----------
+// ---------- 4.–13. in the browser ----------
 const pw = loadPlaywright();
 const baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : null;
 // "fifo" comes before "presets" so that adding it left every line of the optimiser's entries as it was
@@ -132,11 +138,11 @@ if (flag('update-baseline')) {
   else check(false, 'update the baseline', `${Object.keys(fresh.presets).length} plans solved with HiGHS, ${Object.keys(fresh.fifo.presets).length} FIFORev results: nothing written`);
 }
 
-// ---------- 13. README links ----------
+// ---------- 14. README links ----------
 section('README links into the code' + (flag('strict-links') ? '' : ' (warnings only; --strict-links makes them fail)'));
 readmeLinks();
 
-// ---------- 14. the changelog on GitHub ----------
+// ---------- 15. the changelog on GitHub ----------
 section('Changelog in CHANGELOG.md and the README');
 {
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'changelog.mjs'), '--check'], { cwd: ROOT, encoding: 'utf8' });
@@ -496,6 +502,9 @@ async function inBrowser(name) {
     }
     await engine('milp');
 
+    // ----- runs that are cancelled, that fail, and step by step with each method: a page of their own -----
+    await runEnds(browser, url, tag);
+
     // ----- the in-app self-test -----
     if (flag('quick')) note(tag('self-test skipped (--quick)'));
     else {
@@ -511,6 +520,120 @@ async function inBrowser(name) {
   } finally {
     await browser.close();
   }
+}
+
+/* Runs that end otherwise than with a result, in a page of their own (the demo, 1280 px):
+   - cancel (Abbrechen, and Escape for a comparison) for each method, without and with an earlier result: no error box,
+     the badge as before the run, the earlier result still on screen;
+   - an out-of-date FIFORev result: its notes fade with the tiles;
+   - inputs prepare() refuses (a holding whose contract opening lies after its maturity), for each method: the run ends,
+     not busy, no dialog, the badge says it failed, the box names the holding in German and in English, the earlier
+     result stays; once the inputs are corrected the next press calculates;
+   - step by step: with a current FIFORev result and with the method FIFORev it says why and runs nothing; with "both" it
+     runs the comparison and opens on the optimiser's result; then, with FIFORev's result picked, it points to the picker;
+   - the retirement example with "both" (FIFORev refuses it): the optimiser runs alone and goes on to the rate scenarios. */
+async function runEnds(browser, url, tag) {
+  section(tag('Runs that are cancelled or fail, and step by step'));
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
+  const settle = (ms = 150) => page.waitForTimeout(ms);
+  const idle = (ms = 120000) => page.waitForFunction(() => !LP.app.busy && !LP.views.RS.open, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const engine = async (kind, mode) => { await page.selectOption('#freEngine', kind); if (mode) await page.selectOption('#freMode', mode); await settle(100); };
+  const look = () => page.evaluate(() => {
+    const A = LP.app, b = document.getElementById('solverBadge'), box = document.getElementById('verifyError');
+    return { busy: A.busy, open: LP.views.RS.open, sheet: !document.getElementById('runSheet').classList.contains('hide'), badge: document.getElementById('solverText').textContent, badgeClass: b.className,
+      box: box.classList.contains('hide') ? '' : box.textContent, same: A.view === window.__view, stale: A.stale, engine: A.view ? A.view.engine : null, noPlan: !!document.querySelector('#kpis .kpi.hero.bad') };
+  });
+  try {
+    await page.goto(url); await page.waitForFunction(() => !!(window.LP && LP.app && LP.app.wizard), null, { timeout: 30000 });
+    await page.click('#emptyExample'); await settle(400);
+
+    // cancel, without an earlier result and then with one
+    const cancel = async (kind, how) => {
+      await engine(kind, kind === 'both' ? 'sequential' : null);
+      const before = await page.evaluate(() => { window.__view = LP.app.view; return document.getElementById('solverText').textContent; });
+      await page.click('#btnOptimize');
+      await page.waitForFunction(() => LP.views.RS.visible, null, { timeout: 10000, polling: 20 }).catch(() => {});
+      if (how === 'escape') await page.keyboard.press('Escape'); else await page.evaluate(() => document.getElementById('runAbort').click());
+      const ended = await idle(30000); await settle(200);
+      const s = await look();
+      return { kind, how, ok: ended && !s.busy && !s.sheet && !s.box && s.badge === before && s.same && !s.noPlan, detail: `${kind} (${how}): ended ${ended}, badge "${before}" → "${s.badge}", box "${s.box.slice(0, 120)}", same result ${s.same}, "no plan" tile ${s.noPlan}` };
+    };
+    const runs = [['milp', 'button'], ['fifo', 'button'], ['both', 'button'], ['both', 'escape']];
+    let bad = [];
+    for (const [k, h] of runs) { const r = await cancel(k, h); if (!r.ok) bad.push(r.detail); }
+    check(!bad.length, tag('a cancelled run without an earlier result (optimiser, FIFORev, both, both by Escape): no error, the badge as before'), bad.join('; '));
+    await engine('fifo'); await page.click('#btnOptimize');
+    const got = await idle() && await page.evaluate(() => !!(LP.app.view && LP.app.view.engine === 'fifo' && !LP.app.stale));
+    if (check(got, tag('demo planned with FIFORev for what follows'))) {
+      bad = [];
+      for (const [k, h] of runs) { const r = await cancel(k, h); if (!r.ok) bad.push(r.detail); }
+      check(!bad.length, tag('a cancelled run with a result on screen (optimiser, FIFORev, both, both by Escape): no error, the badge as before, the result stays'), bad.join('; '));
+
+      // an out-of-date FIFORev result: its notes fade with the tiles
+      await page.evaluate(() => LP.app.touch((st) => { st.need += 1; })); await settle(200);
+      const fade = await page.evaluate(() => { const o = (id) => { const n = document.getElementById(id); return n.classList.contains('hide') ? null : +getComputedStyle(n).opacity; }; return { note: o('freNote'), line: o('freResultLine'), kpis: +getComputedStyle(document.getElementById('kpis')).opacity }; });
+      check(fade.note != null && fade.note < 1 && fade.note === fade.kpis && (fade.line == null || fade.line === fade.kpis), tag('an out-of-date FIFORev result: its notes and the line naming the method fade with the tiles'), JSON.stringify(fade));
+      await page.evaluate(() => LP.app.touch((st) => { st.need -= 1; })); await settle(200);
+
+      // inputs that prepare() refuses
+      await page.evaluate(() => { window.__view = LP.app.view; LP.app.touch((st) => { st.existing[0].startDate = '2099-01-01'; }); }); await settle(200);
+      bad = [];
+      for (const kind of ['milp', 'fifo', 'both']) {
+        await engine(kind, kind === 'both' ? 'concurrent' : null);
+        for (const press of [1, 2]) { // the second press must run again and end the same way
+          await page.click('#btnOptimize');
+          const ended = await idle(60000); await settle(150);
+          const s = await look(), want = await page.evaluate(() => { const A = LP.app, x = A.state.existing[0]; return { title: A.t('err_title'), line: A.t('err_openingMat', { p: A.t('imp_q', { s: x.label || A.t('newExist') }) }), failed: A.t('s_failed') }; });
+          if (!(ended && !s.busy && !s.sheet && s.badgeClass.includes('err') && !s.badgeClass.includes('busy') && s.badge === want.failed && s.box.includes(want.title) && s.box.includes(want.line) && s.same && s.stale))
+            bad.push(`${kind}, press ${press}: ended ${ended}, busy ${s.busy}, dialog ${s.sheet}, badge "${s.badge}" (${s.badgeClass}), box "${s.box.slice(0, 160)}", earlier result ${s.same}, out of date ${s.stale}`);
+        }
+      }
+      await page.evaluate(() => document.getElementById('langEn').click()); await settle(200);
+      const en = await page.evaluate(() => { const A = LP.app, box = document.getElementById('verifyError').textContent; return { box, ok: box.includes(A.t('err_title')) && box.includes(A.t('err_openingMat', { p: A.t('imp_q', { s: A.state.existing[0].label } ) })) && !box.includes(LP.i18n.de.err_title) }; });
+      if (!en.ok) bad.push(`English: "${en.box.slice(0, 160)}"`);
+      await page.evaluate(() => document.getElementById('langDe').click()); await settle(200);
+      check(!bad.length, tag('inputs prepare() refuses, with each method and twice: the run ends with the holding named in German and English, the earlier result stays'), bad.join('; '));
+      await page.evaluate(() => LP.app.touch((st) => { delete st.existing[0].startDate; })); await settle(200);
+      await engine('fifo'); await page.click('#btnOptimize');
+      const again = await idle() && await look();
+      check(!!again && again.engine === 'fifo' && !again.stale && !again.box && !again.badgeClass.includes('err'), tag('once the inputs are corrected, the next press calculates'), JSON.stringify(again));
+    }
+
+    // step by step and the method of the next run
+    const rp = () => page.evaluate(() => { const b = document.getElementById('btnReplay'), m = document.getElementById('btnReplayM'); return { dis: b.getAttribute('aria-disabled'), title: b.title, mDis: m.getAttribute('aria-disabled'), mTitle: m.title, rp: document.getElementById('app').classList.contains('rp'), busy: LP.app.busy, open: LP.views.RS.open }; });
+    const press = async () => { const n = await page.evaluate(() => document.querySelectorAll('.toast').length); await page.evaluate(() => document.getElementById('btnReplay').click()); await settle(300); return page.evaluate((n) => Array.from(document.querySelectorAll('.toast')).slice(n).map((x) => x.textContent).join(' | '), n); };
+    const why = (key) => page.evaluate((k) => LP.app.t(k, { m: LP.app.t('fre_optMilp'), b: LP.app.t('fre_both'), v: LP.app.t('fre_view') }), key);
+    bad = [];
+    let s = await rp(), toast = await press(), after = await rp(), w = await why('fre_rpFifo');
+    if (!(s.dis === 'true' && s.title === w && s.mDis === 'true' && toast.includes(w) && !after.rp && !after.busy && !after.open)) bad.push(`a FIFORev result on screen: ${JSON.stringify(s)}, toast "${toast}"`);
+    await page.evaluate(() => LP.app.touch((st) => { st.need += 1; })); await settle(200);
+    s = await rp(); toast = await press(); after = await rp(); w = await why('fre_rpMethod');
+    if (!(s.dis === 'true' && s.title === w && toast.includes(w) && !after.rp && !after.busy && !after.open)) bad.push(`method FIFORev without a current result: ${JSON.stringify(s)}, toast "${toast}"`);
+    await engine('both', 'concurrent');
+    s = await rp(); await page.evaluate(() => document.getElementById('btnReplay').click());
+    const opened = await page.waitForFunction(() => document.getElementById('app').classList.contains('rp'), null, { timeout: 120000 }).then(() => true, () => false);
+    const shown = await page.evaluate(() => ({ engine: LP.app.view && LP.app.view.engine, picked: document.getElementById('freView').value, both: Array.from(document.getElementById('freView').options).map((o) => o.value).join() }));
+    if (!(s.dis === 'false' && opened && shown.engine === 'milp' && shown.picked === 'milp' && shown.both === 'milp,fifo')) bad.push(`method "both" without a current result: before ${JSON.stringify(s)}, opened ${opened}, ${JSON.stringify(shown)}`);
+    await page.keyboard.press('Escape'); await settle(300);
+    await page.selectOption('#freView', 'fifo'); await settle(300);
+    s = await rp(); w = await why('fre_rpSwitch');
+    if (!(s.dis === 'true' && s.title === w && s.mTitle === w)) bad.push(`FIFORev's result picked in a comparison: ${JSON.stringify(s)}`);
+    check(!bad.length, tag('step by step: not for a FIFORev plan or the method FIFORev (it says why on a tap); with "both" it runs and opens on the optimiser\'s result'), bad.join('; '));
+
+    // the retirement example with "both": FIFORev refuses, the optimiser runs alone, rate scenarios included
+    await page.selectOption('#selPreset', 'ruhestand'); await settle(300);
+    await page.click('#btnOptimize');
+    const scen = await page.waitForFunction(() => { const A = LP.app, RS = LP.views.RS; return A.view && !A.stale && A.view.engine === 'milp' && ((RS.open && RS.phase === 'scen') || (!A.busy && Object.keys(A.view.scen).length > 1)); }, null, { timeout: 300000, polling: 100 }).then(() => true, () => false);
+    const m12 = await page.evaluate(() => ({ refusal: !document.getElementById('freRefusal').classList.contains('hide'), engines: !!LP.views.RS.engines, phase: LP.views.RS.phase, rows: Object.keys(LP.app.view ? LP.app.view.scen : {}).length }));
+    check(scen && m12.refusal && !m12.engines, tag('ruhestand with "both": FIFORev refuses, the optimiser runs alone and compares the rate scenarios by itself'), JSON.stringify(m12));
+    await page.evaluate(() => LP.app.abortRun()); await idle(60000);
+    check(!errors.length, tag('runs that are cancelled or fail: no page errors'), errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    check(false, tag('runs that are cancelled or fail'), e.message.split('\n')[0]);
+  } finally { await ctx.close(); }
 }
 
 function readmeLinks() {

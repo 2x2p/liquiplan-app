@@ -69,6 +69,12 @@
   V.charts = charts; V.hasData = hasData; V.mLabel = mLabel; V.bucketOf = bucketOf; V.SERIES = SERIES; V.chart = chart; V.axisStyle = axisStyle;
   V.tipStyle = tipStyle; V.compact = compact; V.sw = sw; V.solverNote = solverNote; V.gridNote = gridNote; V.toggleLegend = toggleLegend;
   V.depName = depName; V.trancheBank = trancheBank;
-  // the plan on screen in legends and cards: "Optimiert" for the optimiser's, the method's name for a plan from FIFORev
-  V.planLabel = function (key) { return key === 'leg_opt' && A.view && A.view.engine === 'fifo' ? A.t('fre_nameFifo') : A.t(key); };
+  /* The plan on screen in legends, cards and columns: the optimiser's words for its own plans, the method's for a plan
+     from FIFORev ("Optimiert" → "FIFORev", "T* optimiert" → "T* FIFORev", the scenario card's hint). */
+  var FIFO_WORDS = { leg_opt: 'fre_nameFifo', sc_T: 'fre_scT', scenHint: 'fre_scenHint' };
+  V.planLabel = function (key) { return FIFO_WORDS[key] && A.view && A.view.engine === 'fifo' ? A.t(FIFO_WORDS[key]) : A.t(key); };
+  // what the views say while a run is under way: the optimiser "optimises", FIFORev and a comparison "calculate"
+  V.busyText = function () { return A.t(A.runKind === 'fifo' ? 'fre_busyFifo' : A.runKind === 'both' ? 'fre_busyBoth' : 's_solving'); };
+  // "1 Monat", "52 Monate"
+  V.monthsText = function (n) { return n === 1 ? A.t('rp_mo1') : A.t('k_months', { n: n }); };
 })();
