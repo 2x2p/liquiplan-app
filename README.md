@@ -46,7 +46,7 @@ A single-file web app that answers one question: **how long will my money safely
 - **New:** The result as a file: “Export / import” → “Export result (JSON)” saves the calculated result, of both methods after a comparison. Like the plan file, it contains every amount of the plan.
 - **Improved:** Entries that cannot be calculated with are refused at the field with a reason; the previous value stays. This covers days outside 0 to 365 or with decimals and a contract opening that is not before the maturity or lies after the start date. The list of reference banks offers only banks through which the money would not travel back in a circle. A product’s processing days used to be rounded without notice.
 - **Improved:** Scenario comparison: when rows are missing, for instance after a cancelled run, “Calculate the missing scenarios” calculates only those. With the optimiser alone the scenarios are compared automatically as before; when FIFORev takes part, only if “Compare rate scenarios” is ticked, because each scenario is then another run per method.
-- **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused with a reason.
+- **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused, a complete plan included; the reason names the record and the field. This also applies to processing days from an older file that are not a whole number from 0 to 365: until now they were stored but not calculated. Saved inputs with such values are set aside unchanged when the app starts, with the reason given.
 - **Improved:** Toolbar: above the analysis the subtitle is dropped, and from tablet width “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row. While both methods are compared, the title makes room as well on wide windows. On a phone “Method” has a row of its own.
 
 <details>
@@ -240,7 +240,7 @@ The code and UI use German finance terms. The English UI translates them; here t
 
 This section follows the data from your inputs to the plan on screen, for the app's own method, the optimiser. FIFORev shares the timeline of section 1 and the rule for the headline in section 5; [section 11](#11-the-second-method-fiforev) describes the rest of its path. Each heading names the function that does the work; the links jump to the line in the source file.
 
-### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L379)
+### 1. Inputs become a monthly timeline: [`prepare()`](src/core/core.js#L426)
 
 Everything runs on a **monthly grid** `t = 0 … H−1`. Month 0 is the first month that starts on or after the start date. `prepare(state)` turns the input state into a plain problem object `P`:
 
@@ -250,10 +250,10 @@ Everything runs on a **monthly grid** `t = 0 … H−1`. Month 0 is the first mo
 - `P.rTG[t]` and `P.products[k].rate[t]`: the overnight rate and each product's rate **for a placement made in month t**, from [`scenarioRate()`](src/core/core.js#L61). User-defined central-bank steps shift all rates from the first month that begins on or after the step's date.
 - `P.tax.rate`: the effective flat-rate tax, `kest = 0.25 / (1 + 0.25·k)` and `rate = kest · (1 + 0.055 + k)` for a church-tax rate `k`.
 - `P.products[k].minU / maxU`: minimum and maximum amount in denomination units.
-- `P.products[k].releaseOffsets[t]`: for a deposit placed in month t, the number of months after its maturity month in which the money reaches the current account (0 unless processing and transfer days carry it over a month end). It comes from [`settlementDate()`](src/core/core.js#L336): first the processing days, then, bank by bank along the route of reference banks to the current account's bank, the outgoing days of one bank and the incoming days of the next, each counted as that bank counts days.
-- `P.existing`: every holding with the month it matures (`contractT`), the month its money arrives (`t`) and what it pays (`final`). [`holdingPayout()`](src/core/core.js#L365) decides the payout: the final payout if one was entered; with an opening date, interest from that day by the holding's convention, rounded to the cent; with neither, simple interest from the plan's start, in exactly the arithmetic of 1.6, so that such a plan stays the same to the last bit. `P.pins` are the fixed placements.
+- `P.products[k].releaseOffsets[t]`: for a deposit placed in month t, the number of months after its maturity month in which the money reaches the current account (0 unless processing and transfer days carry it over a month end). It comes from [`settlementDate()`](src/core/core.js#L383): first the processing days, then, bank by bank along the route of reference banks to the current account's bank, the outgoing days of one bank and the incoming days of the next, each counted as that bank counts days.
+- `P.existing`: every holding with the month it matures (`contractT`), the month its money arrives (`t`) and what it pays (`final`). [`holdingPayout()`](src/core/core.js#L412) decides the payout: the final payout if one was entered; with an opening date, interest from that day by the holding's convention, rounded to the cent; with neither, simple interest from the plan's start, in exactly the arithmetic of 1.6, so that such a plan stays the same to the last bit. `P.pins` are the fixed placements.
 - `P.creditMonths[t]`, only when a credit frequency or a next credit date is set for overnight money: whether overnight interest is credited in month t.
-- `P.bankCaps`, `P.groupCaps` and `P.groupByBank`: the limits per bank and per protection group. [`capKeysFor()`](src/core/core.js#L296) names the limits a deposit at a bank counts towards.
+- `P.bankCaps`, `P.groupCaps` and `P.groupByBank`: the limits per bank and per protection group. [`capKeysFor()`](src/core/core.js#L289) names the limits a deposit at a bank counts towards.
 
 `prepare` is the only code shared between the solver and the simulator. It settles what both take as given: the timeline, the rates, what a holding pays and in which month money arrives. How a new deposit earns interest, the tax and the balances are computed by each side on its own, so the two can check each other.
 
@@ -296,7 +296,7 @@ quarterly  (1 + r/4)^q · (1 + r·g/12) at maturity for q full quarters and g re
 
 **Minimum amounts are semi-integer**: a placement is either 0 or between `minU` and `maxU` units. External solvers get the classic binary formulation (`n ≥ minU·y`, `n ≤ maxU·y`). The embedded branch-and-bound handles it natively (`nativeSemi`) by branching on `n = 0` vs. `n ≥ minU`.
 
-**The deposit-guarantee cap** (optional) limits the open principal per bank, and per protection group if banks share one: a deposit counts towards every limit that [`capKeysFor()`](src/core/core.js#L296) names for its bank. These rows are added **lazily**: solve, check with [`capViolations()`](src/solver/model.js#L295), add only the violated `bank|month` rows and solve again (up to 25 rounds). Exposure can only rise in a month where a tranche starts, so only those months are ever checked.
+**The deposit-guarantee cap** (optional) limits the open principal per bank, and per protection group if banks share one: a deposit counts towards every limit that [`capKeysFor()`](src/core/core.js#L289) names for its bank. These rows are added **lazily**: solve, check with [`capViolations()`](src/solver/model.js#L295), add only the violated `bank|month` rows and solve again (up to 25 rounds). Exposure can only rise in a month where a tranche starts, so only those months are ever checked.
 
 **Options** of `buildModel` decide which candidate placements become columns:
 
@@ -336,7 +336,7 @@ The progress dialog shows these stages live while the app optimises, followed by
 
 #### A limit on the number of new deposits
 
-With `state.trancheCap` on, [`prepare()`](src/core/core.js#L379) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
+With `state.trancheCap` on, [`prepare()`](src/core/core.js#L426) puts `P.trancheCap = { on, max, left }` into the problem: `max` is the user's number and `left` what remains for the optimiser once the pinned tranches are counted. A relaxation cannot count deposits (with `y = n / maxU` a hundred small deposits cost less than one switch), so the limit only exists in integer models, and the stages above run first **without** it:
 
 1. The plan without the limit is worked out exactly as described above. If it holds at most `left` deposits, it is the result: a limit that does not bind changes nothing, down to the last placement.
 2. Otherwise ([code](src/solver/optimize.js#L208)) the result keeps that plan's month, number of deposits and wealth as `res.free`, the yardstick for what the limit costs, and the search starts again with `maxNew = left` in every integer model.
@@ -465,7 +465,7 @@ The **Self-test** button runs thirteen checks. For every example: the plan is ve
 
 FIFORev does not go through the solver. Its code is two files in a script block of their own, [`<script id="src-fiforev">`](src/solver/fiforev.js#L1), and a run takes this path:
 
-1. **The inputs are translated.** [`LP.fifoRevAdapter.adapt(state)`](src/solver/fiforev-adapter.js#L25) turns the plan into FIFORev's own input (its schema v2): the banks with their routes and limits, the current account at its bank, the overnight account with its access and credit dates, every active product with its rate for each month from the rate scenario, the holdings, and the need and the other payments month by month from [`prepare()`](src/core/core.js#L379)'s calendar. Beside the input it returns a report. Every entry has a `severity` (`assumption`, `difference` or `blocking`), a `code`, an English `message` for the result file and `params`, from which the app says the same in the page's language. A plan with a blocking entry is not run ([`requireRunnable`](src/solver/fiforev-adapter.js#L128)); the page shows the reasons before anything starts.
+1. **The inputs are translated.** [`LP.fifoRevAdapter.adapt(state)`](src/solver/fiforev-adapter.js#L25) turns the plan into FIFORev's own input (its schema v2): the banks with their routes and limits, the current account at its bank, the overnight account with its access and credit dates, every active product with its rate for each month from the rate scenario, the holdings, and the need and the other payments month by month from [`prepare()`](src/core/core.js#L426)'s calendar. Beside the input it returns a report. Every entry has a `severity` (`assumption`, `difference` or `blocking`), a `code`, an English `message` for the result file and `params`, from which the app says the same in the page's language. A plan with a blocking entry is not run ([`requireRunnable`](src/solver/fiforev-adapter.js#L128)); the page shows the reasons before anything starts.
 2. **The engine plans.** [`LP.fifoRev.plan()`](src/solver/fiforev.js#L760) works in whole cents and calendar days. It works backwards from each withdrawal and funds it with the deposit that matures just in time, places deposits once a week (instructions on Thursday), invests what is left over, moves money off a bank above its limit, and replays the whole ledger to check itself. Its search has a work budget that counts plan variants, not seconds, so the same inputs give the same plan on every machine and in every browser.
 3. **A worker of its own.** [`A.fifoJob`](src/app/views/fiforev-comparison.js#L79) starts a Web Worker from the text of `src-core` and `src-fiforev` plus a few lines of message handling, one worker per run, and ends it when the run is done or stopped. *At the same time* runs it beside the solver's worker.
 4. **The ledger becomes a view.** [`LP.fifoRevResult.project()`](src/app/views/fiforev-result.js#L90) turns the engine's ledger into the object every result view reads, in the shape of a simulation: month-end balances, tranches, interest, placements, and money in transit as a series of its own. It never re-simulates FIFORev's plan with the monthly simulator. On the way it checks that the pieces add up: the engine's own reconciliation is zero, the principal locked each month equals the sum of the tranches drawn, and each month's movements explain its closing balance to half a cent. A result that fails one of these is not shown.
@@ -571,7 +571,7 @@ If you want to read the code end to end, this is the order in which it executes 
 
 1. [`A.run()`](src/app/views/pipeline.js#L82): cancels older runs, shows progress, calls `solveState` for the chosen scenario, then for every other scenario in the background. (The `A.run` that the button calls is a wrapper, [`A.run`](src/app/views/fiforev-comparison.js#L217) in `fiforev-comparison.js`, which hands over to this one when the method is the optimiser; [section 11](#11-the-second-method-fiforev) follows the other case.)
 2. [`A.solveState()`](src/app/views/pipeline.js#L28): `prepare` on the main thread, simulates the baselines and the no-placement horizon (`loHint`), sends the job to the worker and verifies the result.
-3. [`S.solve()`](src/app/ui/solver-client.js#L70) → worker message `solve` → [`prepare()`](src/core/core.js#L379) → [`optimize()`](src/solver/optimize.js#L35).
+3. [`S.solve()`](src/app/ui/solver-client.js#L70) → worker message `solve` → [`prepare()`](src/core/core.js#L426) → [`optimize()`](src/solver/optimize.js#L35).
 4. `optimize()` calls [`buildModel()`](src/solver/model.js#L63) for each stage and hands it to [`Engine.lp`](src/solver/engine.js#L35) / [`Engine.milp`](src/solver/engine.js#L62). After each decision it adds a step to the trace.
 5. The result returns to `solveState`, goes through [`verify()`](src/app/sim.js#L128), and lands in `A.view`.
 6. [`renderAll()`](src/app/views/render.js#L38) draws KPIs, charts, ladder, waterfall, actions, scenarios and grid from `A.view`.
@@ -620,16 +620,17 @@ The theory texts use `$…$` for inline and `$$…$$` for display formulas (TeX,
 | [`isBusinessDay`, `nextBusinessDay`, `prevBusinessDay`](src/core/core.js#L45) | Business-day logic for order, value and maturity dates |
 | [`penultimateBusinessDay`](src/core/core.js#L53) | Order deadline for placements and the monthly transfer |
 | [`scenariosFor`](src/core/core.js#L60) / [`scenarioRate`](src/core/core.js#L61) | Available rate scenarios and the rate of a product in month *t* under a scenario |
-| [`prepare`](src/core/core.js#L379) | Input state → problem object `P` (timeline, rates, products with bank name, product name and `releaseOffsets`, holdings with payout and arrival month, pins, the credit months of overnight interest as `P.creditMonths`, the limits per bank as `P.bankCap` and `P.bankCaps` and per protection group as `P.groupCaps` and `P.groupByBank`, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
-| [`settlementDate`](src/core/core.js#L336) | The day the money of a deposit that matures on a given day reaches the current account: processing days, then outgoing and incoming days along the route of reference banks, counted in working days (Monday to Friday) or calendar days as each bank counts them. Throws on a route that loops or names an unknown bank |
-| [`holdingPayout`](src/core/core.js#L365) | What an existing holding pays at maturity, as `{ final, interest, mode }`: the payout entered (`exact`), interest from the opening date by the holding's convention (`contract`), or simple interest from the plan's start in 1.6's arithmetic (`legacy`) |
+| [`prepare`](src/core/core.js#L426) | Input state → problem object `P` (timeline, rates, products with bank name, product name and `releaseOffsets`, holdings with payout and arrival month, pins, the credit months of overnight interest as `P.creditMonths`, the limits per bank as `P.bankCap` and `P.bankCaps` and per protection group as `P.groupCaps` and `P.groupByBank`, the limit on new deposits as `P.trancheCap`). `over` overrides horizon, scenario or a parallel rate shift |
+| [`settlementDate`](src/core/core.js#L383) | The day the money of a deposit that matures on a given day reaches the current account: processing days, then outgoing and incoming days along the route of reference banks, counted in working days (Monday to Friday) or calendar days as each bank counts them. Throws on a route that loops or names an unknown bank |
+| [`holdingPayout`](src/core/core.js#L412) | What an existing holding pays at maturity, as `{ final, interest, mode }`: the payout entered (`exact`), interest from the opening date by the holding's convention (`contract`), or simple interest from the plan's start in 1.6's arithmetic (`legacy`) |
 | [`syncBanks`](src/core/core.js#L78) | Makes the bank records the authority: gives every product, holding and the overnight account a `bankId` (by exact name for records from before 1.6) and writes the bank's name back into their `bank` field. Throws on a duplicate id or name, an invalid limit, an unknown `bankId`, an unknown current-account bank, a route of reference banks that loops, transfer days that are not whole days from 0 to 365, or a protection group whose banks disagree about its limit |
-| [`bankCatalogue`](src/core/core.js#L140) / [`holdingsJSON`](src/core/core.js#L256) | Build the bank file (all banks or one) and the holdings file from a state, field by field from a fixed list |
-| [`importBankCatalogue`](src/core/core.js#L219) / [`importHoldings`](src/core/core.js#L265) | Apply such a file to a copy of the state and return the copy, or throw: nothing changes unless the whole file fits. They refuse an import that would leave a holding, a pin or the overnight account without its bank or product |
-| [`isLegacyRates`](src/core/core.js#L170) / [`legacyRatesCatalogue`](src/core/core.js#L171) | Recognise the rates file of 1.5 and earlier and turn it into a bank file for this plan |
+| [`bankCatalogue`](src/core/core.js#L140) / [`holdingsJSON`](src/core/core.js#L257) | Build the bank file (all banks or one) and the holdings file from a state, field by field from a fixed list |
+| [`importBankCatalogue`](src/core/core.js#L220) / [`importHoldings`](src/core/core.js#L266) | Apply such a file to a copy of the state and return the copy, or throw: nothing changes unless the whole file fits. They refuse an import that would leave a holding, a pin or the overnight account without its bank or product |
+| [`isLegacyRates`](src/core/core.js#L171) / [`legacyRatesCatalogue`](src/core/core.js#L172) | Recognise the rates file of 1.5 and earlier and turn it into a bank file for this plan |
 | [`fail`](src/core/core.js#L132) | Builds every refusal: an `Error` with an English message, a `code` and, in `info`, the names it concerns. The app translates by code |
-| [`bankLimit`](src/core/core.js#L305) / [`hasBankCaps`](src/core/core.js#L310) | The limit that applies to a bank or to a protection group's key (`null`: none), and whether any limit is in force |
-| [`capKeysFor`](src/core/core.js#L296) | The limits a deposit at a bank counts towards: the bank's own, if it has one, and its protection group's |
+| [`bankLimit`](src/core/core.js#L298) / [`hasBankCaps`](src/core/core.js#L303) | The limit that applies to a bank or to a protection group's key (`null`: none), and whether any limit is in force |
+| [`checkPlan`](src/core/core.js#L350) | The one rule for the fields that came with 1.7, applied on every way a plan gets in (complete plan, holdings file, bank file, saved inputs): it returns the plan or refuses with a code that names the record and the field. After it, neither `prepare` nor the FIFORev adapter throws because of a value in these fields |
+| [`capKeysFor`](src/core/core.js#L289) | The limits a deposit at a bank counts towards: the bank's own, if it has one, and its protection group's |
 
 ### `core/presets.js` – examples and the spec JSON reader (`LP.presets`, `LP.wizardJson`)
 
@@ -722,8 +723,8 @@ In load order: `dom.js`, `state.js`, `format.js`, `tooltip.js`, `solver-client.j
 |---|---|
 | [`A.CDN`](src/app/ui/dom.js#L7) | The pinned addresses of every library the page loads (see [Dependencies](#dependencies-and-deployment)) |
 | [`el`](src/app/ui/dom.js#L18) | Builds a DOM element from a tag, properties and children; used for nearly all markup the scripts create |
-| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L46) | Fill defaults, turn bank names into bank records ([`syncBanks`](src/core/core.js#L78)) and keep the old meaning of the global limit for plans saved before 1.6; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L42)) |
-| [`A.save`](src/app/ui/state.js#L87) | Debounced save to `localStorage` |
+| [`normalize`](src/app/ui/state.js#L12) / [`loadState`](src/app/ui/state.js#L47) | Fill defaults, turn bank names into bank records ([`syncBanks`](src/core/core.js#L78)) and keep the old meaning of the global limit for plans saved before 1.6; load from `localStorage`, else the embedded state, else a blank state ([`A.blankState`](src/app/ui/state.js#L43)) |
+| [`A.save`](src/app/ui/state.js#L88) | Debounced save to `localStorage` |
 | [`t`](src/app/ui/format.js#L7), [`A.eur`](src/app/ui/format.js#L15), [`A.monthLabel`](src/app/ui/format.js#L52), … | Translation and number/date formatting |
 | [`S.start`](src/app/ui/solver-client.js#L11), [`S.solve`](src/app/ui/solver-client.js#L70), [`S.arm`](src/app/ui/solver-client.js#L30), [`S.onMsg`](src/app/ui/solver-client.js#L42) | Solver client: worker from Blob, job queue, watchdog, main-thread fallback. `onMsg` also keeps the interim result and the best plan a search without a time limit reports |
 | [`S.finishEarly`](src/app/ui/solver-client.js#L80) | Ends a search without a time limit: resolves the job with the interim result and the best plan reported, and restarts the worker |
@@ -736,7 +737,7 @@ In load order: `dom.js`, `state.js`, `format.js`, `tooltip.js`, `solver-client.j
 | [`A.giroGuess`](src/app/ui/drawer.js#L75) / [`A.setGiroBank`](src/app/ui/drawer.js#L83) | The bank both methods take for the current account while none is chosen (a single bank named like a home bank), shown as a hint below the list; the setter behind the list in the drawer and in the wizard |
 | [`A.bankHasRoute`](src/app/ui/drawer.js#L71) / [`A.holdingHasDetails`](src/app/ui/drawer.js#L72) | Whether a bank's or a holding's optional fold holds anything, so that it opens by itself |
 | [`A.productName`](src/app/ui/drawer.js#L100) / [`A.noBankHint`](src/app/ui/drawer.js#L102) | A product as lists show it (bank · product name · term · rate); the hint shown while no bank has a name |
-| [`A.setAside`](src/app/ui/state.js#L71) | Saved inputs that could not be read: list them, read one, drop one. `loadState` puts them there instead of overwriting them |
+| [`A.setAside`](src/app/ui/state.js#L72) | Saved inputs that could not be read: list them, read one, drop one. `loadState` puts them there instead of overwriting them |
 
 ### `app/views/` – pipeline and result views
 
@@ -845,12 +846,12 @@ In load order: `theory-de.js` and `theory-en.js` (the texts, `LP.hb.theoryText`)
 | [`A.xlsxLibs`](src/app/export.js#L45) | Loads ExcelJS and then JSZip, once, for the full Excel export and the self-test |
 | [`A.exportXlsx`](src/app/export.js#L50) | Builds and saves the full Excel workbook |
 | [`ladderCtx`](src/app/export.js#L62) / [`A.exportLadderXlsx`](src/app/export.js#L63) | What the ladder spreadsheet is built from (plan, simulation, language, scenario name, time); the *Download* button's handler, which says why when the download is blocked and checks again after loading the library, in case the result changed meanwhile |
-| [`applyState`](src/app/main.js#L55) / [`importPlan`](src/app/main.js#L85) | Import of a complete plan (own format, or version 1 of the `deposit-savings-planner` format). The new state replaces the old one only after it has been drawn; otherwise the old one is put back. `importPlan` is what the dialog calls: it asks before a plan that holds data is replaced, and only once the file has been read and drawn without error |
-| [`importBanks`](src/app/main.js#L131) | The two bank imports (update / add, replace all), a rates file of 1.5 included, with their confirmations |
-| [`explain`](src/app/main.js#L47) / [`fileKind`](src/app/main.js#L25) | Turn a refusal from `LP.core` into a sentence in the UI language by its `code`; recognise a file that belongs to another import |
-| [`saveAside`](src/app/main.js#L163) / [`dropAside`](src/app/main.js#L169) | The notice for saved inputs that were set aside: save them as a file, or discard them |
+| [`applyState`](src/app/main.js#L57) / [`importPlan`](src/app/main.js#L87) | Import of a complete plan (own format, or version 1 of the `deposit-savings-planner` format). The new state replaces the old one only after it has been drawn; otherwise the old one is put back. `importPlan` is what the dialog calls: it asks before a plan that holds data is replaced, and only once the file has been read and drawn without error |
+| [`importBanks`](src/app/main.js#L133) | The two bank imports (update / add, replace all), a rates file of 1.5 included, with their confirmations |
+| [`explain`](src/app/main.js#L48) / [`fileKind`](src/app/main.js#L25) | Turn a refusal from `LP.core` into a sentence in the UI language by its `code`; recognise a file that belongs to another import |
+| [`saveAside`](src/app/main.js#L178) / [`dropAside`](src/app/main.js#L184) | The notice for saved inputs that were set aside: save them as a file, or discard them |
 | [`A.selftest`](src/app/selftest.js#L7) | The self-test described above |
-| [`wire`](src/app/main.js#L185) / [start-up](src/app/main.js#L154) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
+| [`wire`](src/app/main.js#L200) / [start-up](src/app/main.js#L156) | Event wiring, first render (blank slate, or the ready card for saved inputs) and a warm-up of the solver worker; the first optimisation waits for **Optimise** |
 
 ## State format
 
@@ -858,7 +859,7 @@ Liquiplan reads and writes three kinds of JSON file, all from *Export / import*:
 
 ### The complete plan
 
-*Export complete plan (JSON)* writes every input as one object. It is the same object the app keeps in `localStorage` and embeds in a downloaded HTML file, and it is the optimiser's input: [`prepare()`](src/core/core.js#L379) turns it into the problem.
+*Export complete plan (JSON)* writes every input as one object. It is the same object the app keeps in `localStorage` and embeds in a downloaded HTML file, and it is the optimiser's input: [`prepare()`](src/core/core.js#L426) turns it into the problem.
 
 | Field | Meaning |
 |---|---|
@@ -889,20 +890,29 @@ Liquiplan reads and writes three kinds of JSON file, all from *Export / import*:
 | `sec`, `stash` | The wizard's section switches `{events, deposits, flows, offers}`, and the records a "No" has parked: `stash.offers`, `stash.deposits`, `stash.flows`, `stash.events`, `stash.weekly` |
 | `lang`, `presetId`, `wizDone` | Interface state: the language, the example that was loaded, whether the wizard was finished |
 
-**Which limit applies to a bank** ([`bankLimit`](src/core/core.js#L305)):
+**Which limit applies to a bank** ([`bankLimit`](src/core/core.js#L298)):
 
 1. the bank's own `cap`, if it is a number from 0 up, whether it is higher or lower than the fallback;
 2. otherwise `bankCap.cap`, if `bankCap.on` is set and it is a number from 0 up;
 3. otherwise none.
 
-A protection group has exactly its `groupCap`, beside the limits of its banks: a deposit must fit under both ([`capKeysFor`](src/core/core.js#L296)).
+A protection group has exactly its `groupCap`, beside the limits of its banks: a deposit must fit under both ([`capKeysFor`](src/core/core.js#L289)).
 
 A 0 is a limit: no new deposit at that bank. What a limit counts is listed under [Simplifications](#simplifications).
+
+**What a plan may contain in the fields that came with 1.7** ([`checkPlan`](src/core/core.js#L350)). Every import, and the load of saved inputs, refuses a plan in which
+
+- a product's or a holding's `procDays` is not a whole number from 0 to 365, or its `conv` is not one of the four conventions;
+- a holding's `startDate` is not a full date, does not lie before its `maturity`, or lies after `balanceAsOfDate` (after the start date, if that is not set); or its `maturityValue` is not a number from 0 up;
+- `withdrawalDays` is not a whole number from 0 to 365, `nextCreditDate` or `weekly.nextDate` is not a real date, or `payoutFrequency` is not one of the three;
+- `balanceAsOfDate` is not a date on or before the start date and at most ten years before it.
+
+Parked records and products that are switched off count too. The refusal names the record and the field. The rule is exactly what the two methods can calculate with: a plan that passes it never fails in [`prepare()`](src/core/core.js#L426) or in FIFORev's adapter because of one of these values.
 
 **Older files.** Every field added after 1.0 has a default, so older files load:
 
 - `trancheCap` and `unlimited` came with 1.5 and are off unless set.
-- `giroBankId`, the credit fields of the overnight account, a bank's route and group fields, a holding's `startDate`, `maturityValue` and `conv`, and the convention `quarterly` came with 1.7. A plan without them is calculated as in 1.6, with one exception: `procDays`, which 1.6 stored without using, now counts, so a plan in which they carry a payout into the next month moves.
+- `giroBankId`, the credit fields of the overnight account, a bank's route and group fields, a holding's `startDate`, `maturityValue` and `conv`, and the convention `quarterly` came with 1.7. A plan without them is calculated as in 1.6, with one exception: `procDays`, which 1.6 stored without using, now counts, so a plan in which they carry a payout into the next month moves. 1.6 accepted any number from 0 up there; a file in which they are not a whole number from 0 to 365 is now refused with the reason.
 - `banks`, `bankId`, `tgBankId` and `label` came with 1.6. A file without them names its banks by text. [`syncBanks`](src/core/core.js#L78) makes one bank record per distinct text, the empty text included, and never treats two spellings as one bank. The model gets the same bank names as before, so the plan is the same.
 - In a file without `banks`, the global limit is read the way 1.5's optimiser read it: a `cap` of 0, `null` or an empty text means no limit (1.5 stored 0 when the field was emptied), and a missing `cap` means 100,000.
 - Records without an `id` get one.
@@ -922,7 +932,7 @@ This is version 1 of the format. A release after which saved inputs or exported 
 
 Banks and products only: no balance, no holding, no planning setting, and not the fallback limit, which stays in the plan. `parkedProducts` are the products the wizard has parked (`stash.offers`). *Export bank* writes one bank with its products, *Export all banks* all of them ([`bankCatalogue`](src/core/core.js#L140)).
 
-The import ([`importBankCatalogue`](src/core/core.js#L219)) first checks the file:
+The import ([`importBankCatalogue`](src/core/core.js#L220)) first checks the file:
 
 - bank ids and bank names are unique, and `cap` is a number from 0 up or absent;
 - a bank's `incomingDays` and `outgoingDays` are whole days from 0 to 365, `dayConvention` is `WEEKDAY` or `CALENDAR`, a `groupCap` comes with a `groupId` and is the same on every bank of the group, and after the import every `referenceBankId` names a bank of the plan without leading back in a circle;
@@ -937,7 +947,7 @@ Then one of two things happens:
 
 Both refuse a file that would leave a holding, a parked holding, the current account, the overnight account or a pinned tranche without its bank or product, or that would move a product to which a holding or a pin refers.
 
-**The rates file of 1.5 and earlier** has exactly the keys `tgRate`, `tgBank` and `products` (`[{id, term, rate, bank, min, max, conv, on}]`). It goes through the same two imports ([`legacyRatesCatalogue`](src/core/core.js#L171)). Its rows are read as 1.5 read them: a row without an id gets one, `max: 0` becomes 100,000, and a term below 1 is left out. The plan's own banks are carried over, and a changed bank name on a known product renames that bank if nothing else depends on it. Three things differ from 1.5 on purpose:
+**The rates file of 1.5 and earlier** has exactly the keys `tgRate`, `tgBank` and `products` (`[{id, term, rate, bank, min, max, conv, on}]`). It goes through the same two imports ([`legacyRatesCatalogue`](src/core/core.js#L172)). Its rows are read as 1.5 read them: a row without an id gets one, `max: 0` becomes 100,000, and a term below 1 is left out. The plan's own banks are carried over, and a changed bank name on a known product renames that bank if nothing else depends on it. Three things differ from 1.5 on purpose:
 
 - the file's overnight rate and overnight bank are not imported;
 - *update / add* keeps the products that are missing from the file;
@@ -954,15 +964,15 @@ Both refuse a file that would leave a holding, a parked holding, the current acc
   "parkedDeposits": [] }
 ```
 
-What you hold: the two balances, the current account's bank, the overnight account with its rate, bank, access settings and, if set, its credit fields (`nextCreditDate`, `payoutFrequency`, `withdrawalDays`), the existing deposits with their optional `procDays`, `startDate`, `maturityValue` and `conv`, and what the wizard has parked of these (`parkedWeekly: {tg, tgRate}` and `parkedDeposits`). `banks` lists only the banks these records refer to, by id and name ([`holdingsJSON`](src/core/core.js#L256)).
+What you hold: the two balances, the current account's bank, the overnight account with its rate, bank, access settings and, if set, its credit fields (`nextCreditDate`, `payoutFrequency`, `withdrawalDays`), the existing deposits with their optional `procDays`, `startDate`, `maturityValue` and `conv`, and what the wizard has parked of these (`parkedWeekly: {tg, tgRate}` and `parkedDeposits`). `banks` lists only the banks these records refer to, by id and name ([`holdingsJSON`](src/core/core.js#L257)).
 
-The import ([`importHoldings`](src/core/core.js#L265)) replaces all of that after a confirmation and leaves banks, products and planning settings alone. Every bank in the file must exist in the plan under the same id and the same name, so the bank file is imported first. The import checks that `giro`, `tg` and every `amount` are not negative, that the rates are finite numbers, that `maturity` is a real date or empty, that `label` is text and `type` is `festgeld` or `spar`, and that a `productId`, if there is one, names a product of the same bank. It also checks that `giroBankId`, if there is one, is a bank of the plan, that the credit fields are a date, one of the three frequencies and whole days from 0 to 365, and that a holding's `procDays`, `startDate`, `maturityValue` and `conv` are valid. A file without `giroBankId` or without the credit fields clears them in the plan, like everything else this import replaces.
+The import ([`importHoldings`](src/core/core.js#L266)) replaces all of that after a confirmation and leaves banks, products and planning settings alone. Every bank in the file must exist in the plan under the same id and the same name, so the bank file is imported first. The import checks that `giro`, `tg` and every `amount` are not negative, that the rates are finite numbers, that `maturity` is a real date or empty, that `label` is text and `type` is `festgeld` or `spar`, and that a `productId`, if there is one, names a product of the same bank. It also checks that `giroBankId`, if there is one, is a bank of the plan, that the credit fields are a date, one of the three frequencies and whole days from 0 to 365, and that a holding's `procDays`, `startDate`, `maturityValue` and `conv` are valid. A file without `giroBankId` or without the credit fields clears them in the plan, like everything else this import replaces.
 
 ### What every import has in common
 
-An import works on a copy and applies it only if the whole file fits, so a refused import changes neither the plan nor the saved inputs. A complete plan that would replace a plan with data asks first ([`importPlan`](src/app/main.js#L85)), and [`applyState`](src/app/main.js#L55) puts the old plan back if the new one cannot be drawn. `LP.core` refuses with an `Error` that carries a `code` and the names concerned, and [`explain`](src/app/main.js#L47) turns it into a sentence in German or English. Text that is not JSON, a file that belongs to another import (the message names that import) and a file of another format each get their own message.
+An import works on a copy and applies it only if the whole file fits, so a refused import changes neither the plan nor the saved inputs. A complete plan that would replace a plan with data asks first ([`importPlan`](src/app/main.js#L87)), and [`applyState`](src/app/main.js#L57) puts the old plan back if the new one cannot be drawn. `LP.core` refuses with an `Error` that carries a `code` and the names concerned, and [`explain`](src/app/main.js#L48) turns it into a sentence in German or English. Text that is not JSON, a file that belongs to another import (the message names that import) and a file of another format each get their own message.
 
-Saved inputs that cannot be read at the start (not JSON, not `v: 1`, or bank records that contradict each other) are copied unchanged to `liquiditaetsplaner:<document>:unreadable:<time>` in `localStorage` before the app starts blank ([`loadState`](src/app/ui/state.js#L46), [`A.setAside`](src/app/ui/state.js#L71)). The blank slate then says so and offers to save the copy as a file or to discard it. If the copy cannot be written because the storage is full, the text stays under its original key and is held in memory (`A.setAside.HELD`): nothing is saved over it until it has been saved as a file or discarded, and the notice says so.
+Saved inputs that cannot be read at the start (not JSON, not `v: 1`, bank records that contradict each other, or a value that `checkPlan` refuses) are copied unchanged to `liquiditaetsplaner:<document>:unreadable:<time>` in `localStorage` before the app starts blank ([`loadState`](src/app/ui/state.js#L47), [`A.setAside`](src/app/ui/state.js#L72)). The blank slate then says so, gives the reason, and offers to save the copy as a file or to discard it. If the copy cannot be written because the storage is full, the text stays under its original key and is held in memory (`A.setAside.HELD`): nothing is saved over it until it has been saved as a file or discarded, and the notice says so.
 
 ## Dependencies and deployment
 
