@@ -19,7 +19,7 @@ Version numbers are MAJOR.MINOR, with a third number for a release that only fix
 - **Improved:** Entries that cannot be calculated with are refused at the field with a reason; the previous value stays. This covers days outside 0 to 365 or with decimals, a reference bank that leads back in a circle, and a contract opening that is not before the maturity or lies after the start date. A product’s processing days used to be rounded without notice.
 - **Improved:** Scenario comparison: when rows are missing, for instance after a cancelled run, “Calculate the missing scenarios” calculates only those. With the optimiser alone the scenarios are compared automatically as before; when FIFORev takes part, only if “Compare rate scenarios” is ticked, because each scenario is then another run per method.
 - **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused with a reason.
-- **Improved:** Toolbar: on screens up to 1,600 pixels wide the subtitle is dropped and “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row.
+- **Improved:** Toolbar: above the analysis the subtitle is dropped, and from tablet width “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row. While both methods are compared, the title makes room as well on wide windows. On a phone “Method” has a row of its own.
 
 ## 1.6 · Banks and products
 

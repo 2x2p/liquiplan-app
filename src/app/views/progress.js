@@ -72,7 +72,7 @@
   }
   function elapsed(ms) {
     var secs=ms/1000, two=function(n){return (n<10?'0':'')+n;};
-    return secs<120?new Intl.NumberFormat(A.lang==='de'?'de-DE':'en-GB',{minimumFractionDigits:1,maximumFractionDigits:1}).format(secs)+' s':(secs>=3600?Math.floor(secs/3600)+':'+two(Math.floor(secs/60)%60):String(Math.floor(secs/60)))+':'+two(Math.floor(secs)%60);
+    return secs<120?new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1}).format(secs)+' s':(secs>=3600?Math.floor(secs/3600)+':'+two(Math.floor(secs/60)%60):String(Math.floor(secs/60)))+':'+two(Math.floor(secs)%60);
   }
   function paintEngines(list) {
     var c=RS.engines, finished=!!c.finished;

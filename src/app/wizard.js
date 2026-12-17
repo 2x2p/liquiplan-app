@@ -151,9 +151,9 @@
         st.stash.offers.forEach(function (p) { if (p.id == null || ids[p.id] === 'active') { var id; do { id = newId('p'); } while (ids[id]); p.id = id; } ids[p.id] = 'active'; st.products.push(p); });
         delete st.stash.offers; st.sec.offers = true; }, true); }}));
       b.appendChild(A.bankEditor('wizard', change));
-      var giro = q('', t('f_giroBank'), selIn(s.giroBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { A.setGiroBank(st, v); }); A.refreshNames(); }, { id: 'wGiroBank', names: 'bank' }));
+      var giro = q('', t('f_giroBank'), selIn(s.giroBankId || '', [['', t('bim_noBank')]].concat(A.bankOptions()), function (v) { change(function (st) { A.setGiroBank(st, v); }); A.refreshNames(); }, { id: 'wGiroBank', names: 'bank' }));
       giro.appendChild(A.giroGuessNote()); b.appendChild(giro); // without a bank, the note names the one the calculations take by its name
-      if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_unassigned')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank', names: 'bank'})));
+      if (s.weekly && s.weekly.on) b.appendChild(q('', t('f_tgBank'), selIn(s.tgBankId || '', [['', t('bim_noBank')]].concat(A.bankOptions()), function (v) { change(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); }, {id: 'wTgBank', names: 'bank'})));
     },
     function (s, b) { // 4 ongoing deposits
       var on = secOn('deposits');

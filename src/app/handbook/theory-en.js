@@ -13,7 +13,7 @@
       aria: 'Plane of the amounts a (across) and b (up) with the feasible region, conditions 1 to 4, the contour of the objective and the path of the simplex. Arrow keys: step forward and back.',
       axA: 'a · 12 months', axB: 'b · 24 months',
       back: 'Back', next: 'Next', play: 'Play', pause: 'Pause', reset: 'Start again',
-      cons: ['a + b ≤ 90: the buffer stays today.', 'Month 12: payment Z, the buffer stays.', 'a ≤ 60: limit at bank A', 'b ≤ 60: cap at bank B'], binding: 'binding',
+      cons: ['a + b ≤ 90: the buffer stays today.', 'Month 12: payment Z, the buffer stays.', 'a ≤ 60: limit at bank A', 'b ≤ 60: limit at bank B'], binding: 'binding',
       r12: 'Rate 12 months', r24: 'Rate 24 months', z: 'Payment Z in month 12', grid: 'Show whole steps of €10,000',
       hint: 'Condition 2 can also be dragged by the round handle on the right. In the picture, the arrow keys step forward and back.',
       corner: 'a = {a}; b = {b}', start: 'Start', step: 'Step {i} of {n}', optimum: 'Optimum', gain: 'Gain over overnight money: {z}',
@@ -37,8 +37,8 @@ $$c_{24} = (1 + 2\,r_{24}) - (1 + g)^2$$
 <ol class="th-cons">
 <li>Today the buffer stays in the account. $$a + b \le 90$$</li>
 <li>In month 12 the money not placed, with a year's interest, and the repaid 12-month deposit carry the payment, and the buffer is still there afterwards. The 24-month deposit is still locked. $$\begin{aligned} &(1+g)(100 - a - b) \\ &\quad + (1 + r_{12})\,a - Z \;\ge\; 10 \end{aligned}$$</li>
-<li>Cap at bank A: $a \le 60$.</li>
-<li>Cap at bank B: $b \le 60$. And of course $a \ge 0$ and $b \ge 0$.</li>
+<li>Limit at bank A: $a \le 60$.</li>
+<li>Limit at bank B: $b \le 60$. And of course $a \ge 0$ and $b \ge 0$.</li>
 </ol>
 <p>Every point $(a, b)$ that meets all conditions is a feasible plan. Together they form the <em>feasible region</em>, a polygon. Points with the same objective lie on parallel lines $c_{12}\,a + c_{24}\,b = \text{const}$. The best plan lies where the highest of these lines still touches the polygon: at a corner, or along a whole edge if the line runs parallel to it.</p>`],
         ['th-lp-walk', 'The simplex method, step by step', R`<p>The chart solves the small model with the app's embedded simplex (<code>LP.simplex</code>), the same code that solves the LPs in the worker when HiGHS is missing and that the branch and bound builds on. This code really reached every corner shown while solving; nothing is drawn in advance.</p>

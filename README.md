@@ -47,7 +47,7 @@ A single-file web app that answers one question: **how long will my money safely
 - **Improved:** Entries that cannot be calculated with are refused at the field with a reason; the previous value stays. This covers days outside 0 to 365 or with decimals, a reference bank that leads back in a circle, and a contract opening that is not before the maturity or lies after the start date. A product’s processing days used to be rounded without notice.
 - **Improved:** Scenario comparison: when rows are missing, for instance after a cancelled run, “Calculate the missing scenarios” calculates only those. With the optimiser alone the scenarios are compared automatically as before; when FIFORev takes part, only if “Compare rate scenarios” is ticked, because each scenario is then another run per method.
 - **Improved:** Files: the holdings file now also carries the current-account bank and the new details on overnight money and deposits, the bank file the new details per bank. Files with invalid days, dates or groups are refused with a reason.
-- **Improved:** Toolbar: on screens up to 1,600 pixels wide the subtitle is dropped and “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row.
+- **Improved:** Toolbar: above the analysis the subtitle is dropped, and from tablet width “Export / import” is an icon with its label on hover, so that the “Method” selector fits on the same row. While both methods are compared, the title makes room as well on wide windows. On a phone “Method” has a row of its own.
 
 <details>
 <summary>Before that: 1.6 and 1.5</summary>
@@ -124,7 +124,7 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 <td width="50%"><img src="docs/screenshots/ready.png" alt="Demo Scenario loaded, ready to optimise"><br><sub>Data loaded: Optimise is now active</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/wizard.png" alt="Setup wizard at the Banks &amp; products chapter: Bank A with its own limit and the product Flex open"><br><sub>Setup wizard: banks with their products and limits</sub></td>
+<td width="50%"><img src="docs/screenshots/wizard.png" alt="Setup wizard at the Banks &amp; products chapter: Bank A with its own limit, its transfer-route fold and the product Flex open"><br><sub>Setup wizard: banks with their products and limits</sub></td>
 <td width="50%"><img src="docs/screenshots/ladder.png" alt="Deposit ladder as Gantt bars labelled with bank and product, with the Download button in the card's head"><br><sub>Ladder: one bar per tranche, and the spreadsheet download</sub></td>
 </tr>
 <tr>
@@ -143,12 +143,16 @@ Two optional settings shape the search. A **limit on the number of new deposits*
 <td><img src="docs/screenshots/nolimit.png" alt="Progress dialog of the search without a time limit: round, search nodes, the best plan so far and the button to stop and keep it"><br><sub>Searching on without a time limit, until done or stopped</sub></td>
 </tr>
 <tr>
+<td><img src="docs/screenshots/compare.png" alt="Compare both on the Demo Scenario: the Method and Running selectors, the result-shown switch, and the Details &amp; comparison table with months secured, secured until, FIFORev's own count, interest credited, new deposits and calculation time, followed by FIFORev's notes"><br><sub>Two methods side by side, counted by the same rule</sub></td>
+<td><img src="docs/screenshots/fiforev.png" alt="FIFORev's plan for the Demo Scenario: the status verified, with notes, the notes box above the key figures, and the tiles for March 2031, 51 months and 4.244 € of interest"><br><sub>A plan from FIFORev as the result shown, with its notes first</sub></td>
+</tr>
+<tr>
 <td><img src="docs/screenshots/handbook.png" alt="Handbook: search field, chapter menu in five groups and the Quick start chapter"><br><sub>Handbook: chapter menu, search, and a chapter</sub></td>
 <td><img src="docs/screenshots/theory.png" alt="Theory chapter: the simplex chart with the feasible region, the path to the optimum, sliders and the cross-check"><br><sub>Theory: the app's simplex walks to the optimum of a toy model</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/overview-dark.png" alt="Dark theme"><br><sub>Dark theme</sub></td>
-<td align="center"><img src="docs/screenshots/mobile.png" alt="Phone layout" width="45%"><br><sub>Phone layout</sub></td>
+<td align="center"><img src="docs/screenshots/mobile.png" alt="Phone layout with the Method selector in a row of its own" width="45%"><br><sub>Phone layout</sub></td>
 </tr>
 </table>
 
@@ -190,7 +194,7 @@ The contributor's own documents describe the engine in his terms: [engine archit
 - **Limits per bank**: *Enable global fallback bank limit* (inputs: *Tax and deposit guarantee*; wizard: chapter 4) sets one limit for every bank. *Use individual bank limit* in a bank's fold gives that bank its own, which takes precedence whether it is higher or lower. An empty field means no limit. A 0 is a real limit: no new deposit at that bank. For the optimiser a limit counts the principal of the open fixed-term deposits at a bank (holdings, pinned and new ones); holdings above it are kept, only new deposits are held back. FIFORev counts the balances and interest at the bank as well. The naive comparison plan ignores limits, and the strategies card and the scenario table say so when limits apply.
 - **A plan from version 1.5 or earlier**: such a plan had one text per offer where the bank's name went, so it arrives with one bank per distinct text. Nothing is guessed: two names are the same bank only if they are spelled the same. To tidy up, rename one bank, move the other products into it with their *Bank* list and remove the banks left empty. The plan itself is the same before and after. The global limit keeps the meaning it had: a field that 1.5 stored as 0 after it was emptied still means no limit.
 - **Rate scenarios**: own central-bank steps, current rates held constant, −1 pp from 2028, rising rates (+0.5 pp a year up to +1.5 pp), inverted curve. The optimiser compares them automatically after every run; a run that includes FIFORev does so only if *Compare rate scenarios* is ticked.
-- **Method**: the selector *Method* in the toolbar chooses what **Optimise** calculates with: the optimiser, FIFORev, or both for a comparison (see [Two calculation methods](#two-calculation-methods)). The choice is not part of the plan and is not saved with it; the app starts with the optimiser. Up to 1,599 px width the toolbar drops its subtitle and shows *Export / import* as an icon so that the selector fits on the same row.
+- **Method**: the selector *Method* in the toolbar chooses what **Optimise** calculates with: the optimiser, FIFORev, or both for a comparison (see [Two calculation methods](#two-calculation-methods)). The choice is not part of the plan and is not saved with it; the app starts with the optimiser. To make room for it, the toolbar above the analysis has no subtitle and, from 721 px width, shows *Export / import* as an icon with its label on hover; from 1,360 px, where the toolbar is one pinned row, the title gives way as well while both methods are compared. Below 1,600 px the subtitle is dropped in the wizard, the step-by-step view and the handbook too. On a phone the selector has a row of its own.
 - **Processing days and transfer routes**: a deposit's or a product's *processing days after maturity* count: the money is available only after these days and after its bank's transfer days. A bank's fold *Transfer route and protection group (optional)* holds a *Reference bank* (the money travels through it to the current account), *Incoming days*, *Outgoing days* and whether days are counted as working days (Monday to Friday; public holidays are not skipped) or calendar days. The route ends at the *Current-account bank*, which is chosen next to the current-account balance. The optimiser works in whole months, so a delay matters to it only when it carries the money into the next month; FIFORev calculates with the exact day. Interest runs only to the maturity, and the deposit counts towards its bank's limit until then.
 - **Protection groups**: banks with the same *Protection group* name in that fold share one *Group limit*, for brands of one institution under the same deposit guarantee. A deposit then counts towards its bank's limit and towards the group's.
 - **Overnight money: access and interest credit**: this group of the inputs panel holds the weekly access with its next date, the *Next interest credit*, the *Credit frequency* (monthly, quarterly, annual or *Not set*) and a notice period in days. With a frequency or a credit date, both methods credit overnight interest only on those dates; until then it is collected and does not count as liquid money. Without either, the optimiser credits it monthly and FIFORev yearly. The weekly access and the notice period are used by FIFORev only.

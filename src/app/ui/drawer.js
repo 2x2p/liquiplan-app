@@ -267,10 +267,10 @@
       } }),
       el('div', { class: 'f' }, hz, slider),
       el('div', { class: 'f2' }, field({ id: 'in-giro', label: A.term('giro', t('f_giro')), value: s.giro, min: 0, eur: true, set: function (v) { touch(function (st) { st.giro = v; }); } }),
-        field({ id: 'in-girobank', label: t('f_giroBank'), type: 'select', value: s.giroBankId || '', options: [['', t('bim_unassigned')]].concat(A.bankOptions()), names: 'bank', set: function (v) { touch(function (st) { setGiroBank(st, v); }); A.refreshNames(); } })),
+        field({ id: 'in-girobank', label: t('f_giroBank'), type: 'select', value: s.giroBankId || '', options: [['', t('bim_noBank')]].concat(A.bankOptions()), names: 'bank', set: function (v) { touch(function (st) { setGiroBank(st, v); }); A.refreshNames(); } })),
       A.giroGuessNote(),
       el('div', { class: 'f2' }, field({ id: 'in-tg', label: A.term('tg', t('f_tg')), value: s.tg, min: 0, eur: true, set: function (v) { touch(function (st) { st.tg = v; }); } }),
-        field({ id: 'in-tgbank', label: t('f_tgBank'), type: 'select', value: s.tgBankId || '', options: [['', t('bim_unassigned')]].concat(A.bankOptions()), names: 'bank', set: function (v) { touch(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); } })),
+        field({ id: 'in-tgbank', label: t('f_tgBank'), type: 'select', value: s.tgBankId || '', options: [['', t('bim_noBank')]].concat(A.bankOptions()), names: 'bank', set: function (v) { touch(function (st) { st.tgBankId = v || undefined; st.tgBank = ''; }); } })),
       el('div', { class: 'f2' }, field({ id: 'in-tgrate', label: t('f_tgRate'), value: s.tgRate, min: 0, step: 0.05, set: function (v) { touch(function (st) { st.tgRate = v; }); } }), el('span'))
     ]));
     /* The overnight account's access and interest credit. Without an interval the two calculations differ (MILP credits

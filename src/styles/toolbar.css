@@ -36,6 +36,19 @@
 .menu-pop button { text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; font-size: 13.5px; }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--focus); color: #ffffff; outline: 0; }
 @media (max-width: 1599px) { .brand span { display: none; } }
+/* without its subtitle the title stands on the line of the buttons, not above it */
+@media (min-width: 721px) and (max-width: 1599px) { .brand { align-self: flex-end; min-height: 32px; } }
+@media (pointer: coarse) and (min-width: 721px) and (max-width: 1599px) { .brand { min-height: 44px; } }
+/* from 1600 px the page is no wider than 1680 px, so the analysis's toolbar has no more room than at 1599 px and keeps
+   the same form there; the wizard, the step-by-step view, the handbook and the blank start have room for the subtitle */
+@media (min-width: 1600px) {
+  #app:not(.wiz):not(.rp):not(.hb):not(.blank) .brand span { display: none; }
+  #app:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { align-self: flex-end; min-height: 32px; }
+  #app:not(.wiz):not(.rp):not(.hb):not(.blank) #btnMenu { padding: 0 9px; gap: 3px; }
+  #app:not(.wiz):not(.rp):not(.hb):not(.blank) #btnMenu svg { display: block; }
+  #app:not(.wiz):not(.rp):not(.hb):not(.blank) #btnMenu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (pointer: coarse) and (min-width: 1600px) { #app:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { min-height: 44px; } }
 /* the toolbar stays pinned only where it fits on one row */
 @media (min-width: 1360px) { .top { position: sticky; top: 0; } }
 /* there the page modes keep the analysis's toolbar height (--top-h) with the controls in the same place: what is pinned
@@ -73,7 +86,7 @@
   #app:not(.wiz):not(.blank) #btnMenu svg { display: block; }
   #app:not(.wiz):not(.blank) #btnMenu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 1360px) and (max-width: 1599px) { /* the title gives way only where the row would otherwise wrap */
+@media (min-width: 1360px) { /* the title gives way only where the row would otherwise wrap: the page is at most 1680 px wide */
   #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .brand { display: none; }
   #app.cmp:not(.wiz):not(.rp):not(.hb):not(.blank) .top .ctl { margin-left: auto; }
 }

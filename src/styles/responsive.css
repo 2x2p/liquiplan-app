@@ -13,6 +13,7 @@
   .top .ctl #btnReplay, .top .ctl #btnHandbook { padding: 0 6px; } .top .ctl #btnReplay svg, .top .ctl #btnHandbook svg { display: none; } /* three in a row: labels only */
   .top .ctl .btn, .top .ctl .seg, .top .ctl select, .menu, .menu > .btn { width: 100%; }
   /* primary action and status get full rows near the thumb; nothing else moves */
+  #app:not(.cmp) .top .ctl #freEngineLabel { grid-column: 1 / -1; } /* five controls: the method takes a row, so none stands alone */
   .top .ctl #btnOptimize { order: 9; grid-column: 1 / -1; }
   .top .ctl .badge { order: 10; grid-column: 1 / -1; width: auto; height: 20px; }
   /* blank slate: Handbuch and the language switch share a row */
