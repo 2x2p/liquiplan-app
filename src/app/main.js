@@ -44,11 +44,13 @@
     return quote(parts.join(' · ') || t('imp_unknownHolding'));
   }
   function monthName(s) { var d = LP.core.parseISO(s); return d && d.m >= 1 && d.m <= 12 ? A.monthLabel({ y: d.y, m: d.m }, true) : String(s || '?'); }
+  function choices(keys) { return keys.map(function (k) { return quote(t(k)); }).join(', '); } // what a select of the app offers, by its labels
   function explain(e) {
     if (e && e.key) return t(e.key, e.vars);
     var i = (e && e.info) || {}, key = e && e.code ? 'imp_' + e.code : '';
     if (key && !i.name && LP.i18n.de[key + 'Anon'] != null) key += 'Anon'; // a bank entry without a usable name
-    if (key && LP.i18n.de[key] != null) return t(key, { name: quote(i.name || ''), bank: quote(i.bank || t('bim_unassigned')), product: productName(i.product), holding: holdingName(i.holding), month: monthName(i.month), merge: t('bim_importMerge'), banks: t('bim_banksProducts') });
+    if (key && LP.i18n.de[key] != null) return t(key, { name: quote(i.name || ''), bank: quote(i.bank || t('bim_unassigned')), product: productName(i.product), holding: holdingName(i.holding), month: monthName(i.month), merge: t('bim_importMerge'), banks: t('bim_banksProducts'),
+      date: i.date ? A.dateStr(LP.core.parseISO(i.date)) : '', convs: choices(['conv_simple', 'conv_annual', 'conv_compound', 'conv_quarterly']), freqs: choices(['fre_monthly', 'fre_quarterly', 'fre_annual']) });
     if (e && e.name === 'Error' && e.message) return e.message; // a plain error without a code: its own words
     return t('imp_badFile'); // a JavaScript error (TypeError and the like) is never shown as such
   }
@@ -156,10 +158,23 @@
 
   // ---------- a saved plan that could not be read (ui/state.js set it aside) ----------
   function asideKey() { return A.unreadableSave || A.setAside.list()[0] || null; }
+  // Why a copy was set aside, when this version can say it: saved inputs that the plan's rule refuses (core.checkPlan,
+  // through A.normalize) are named like a refused import. Not JSON, another version, or a fault without a code: no reason.
+  function asideReason(k) {
+    var o; try { o = JSON.parse(A.setAside.text(k) || ''); } catch (e) { return ''; }
+    if (!o || typeof o !== 'object' || o.v !== 1) return '';
+    try { A.normalize(o); } catch (e2) { return e2 && typeof e2.code === 'string' ? t('imp_asideWhy', { e: explain(e2) }) : ''; }
+    return '';
+  }
   function syncAside() {
     var k = asideKey(), p = $('asideNote').querySelector('p'), key = k === A.setAside.HELD ? 'unr_textHeld' : 'unr_text';
-    p.setAttribute('data-i18n', key); p.textContent = t(key); $('asideNote').classList.toggle('hide', !k); return k;
+    p.setAttribute('data-i18n', key); p.textContent = t(key); $('asideNote').classList.toggle('hide', !k);
+    var why = $('asideWhy'), reason = k ? asideReason(k) : '';
+    if (!why) { why = document.createElement('p'); why.id = 'asideWhy'; p.insertAdjacentElement('afterend', why); }
+    why.textContent = reason; why.classList.toggle('hide', !reason);
+    return k;
   }
+  A.syncAside = syncAside; // for the checks (scripts/check-bank-import.mjs)
   function saveAside() {
     var k = asideKey(); if (!k) return;
     var text = A.setAside.text(k) || '', json = true, when = String(k.split(':unreadable:')[1] || new Date().toISOString()).replace(/\D/g, '').slice(0, 12); // yyyymmddhhmm of setting it aside
@@ -181,7 +196,7 @@
     syncInputsBtn();
     A.resizeCharts();
   }
-  function setLang(l) { A.lang = l; A.state.lang = l; A.save(); A.renderStatic(); A.renderSide(); A.renderAll(); A.onSolverInfo(); A.wizard.render(); A.replay.render(); A.handbook.render(); }
+  function setLang(l) { A.lang = l; A.state.lang = l; A.save(); A.renderStatic(); A.renderSide(); A.renderAll(); A.onSolverInfo(); A.wizard.render(); A.replay.render(); A.handbook.render(); syncAside(); }
   function wire() {
     $('btnInputs').onclick = function () { toggleSide(); };
     $('btnCloseSide').onclick = function () { toggleSide(false); }; $('scrim').onclick = function () { toggleSide(false); };

@@ -73,6 +73,86 @@ export async function bankImportSmoke() {
     r = await via('btnImJson', '{"products": [');
     check('text that is not JSON keeps its own message', r.same && r.msg.startsWith('Das JSON konnte nicht gelesen werden'));
 
+    // the plan's rule (LP.core.checkPlan): a file with a value that neither method could calculate with is refused by
+    // every import, with a sentence that names the record and the field; nothing changes, nothing is asked. A file that
+    // gets in can be prepared, adapted and accepted by FIFORev's engine.
+    const full = { ...clone(plan), tg: 1000, tgRate: 1, nextCreditDate: '2026-12-31', payoutFrequency: 'QUARTERLY', withdrawalDays: 7, weekly: { on: true, nextDate: '2026-01-08' },
+      stash: { offers: [{ id: 'zz-q1', bankId: 'zz-a', label: 'Parkzins', term: 6, rate: 2, min: 0, max: 0, conv: 'simple', on: true }] } };
+    full.products[0].procDays = 3; full.products[1].conv = 'quarterly'; Object.assign(full.existing[0], { startDate: '2025-06-15', maturityValue: 5100, conv: 'annual', procDays: 2 });
+    const calculable = () => { try { LP.core.prepare(clone(A.state)); LP.fifoRevAdapter.adapt(clone(A.state), { deferEngineValidation: true }); LP.fifoRevAdapter.adapt(clone(A.state)); return true; } catch (e) { return false; } };
+    r = await via('btnImJson', clone(full));
+    check('the plan rule: a complete plan with every new field valid is imported and both methods can calculate it', !r.same && !r.msg && A.state.withdrawalDays === 7 && A.state.existing[0].startDate === '2025-06-15' && calculable());
+    const fixed = clone(A.state), holdFile = LP.core.holdingsJSON(A.state), bankFile = LP.core.bankCatalogue(A.state);
+    const HOLD = 'Altvertrag · Beta Bank', PROD = 'Alpha Bank · Festzins · 12 Monate';
+    const PLAN_BAD = [
+      ['opening after maturity (tester: openAfterMat)', (f) => { f.existing[0].startDate = '2028-01-01'; }, ['Vertragsbeginn', HOLD, '15.06.2027']],
+      ['opening after the start date (tester: openAfterStart)', (f) => { f.existing[0].startDate = '2026-02-01'; }, ['Vertragsbeginn', HOLD, 'Startdatum', '05.01.2026']],
+      ['opening that is not a day', (f) => { f.existing[0].startDate = '2025-02-30'; }, ['Vertragsbeginn', HOLD, 'kein gültiger Tag']],
+      ['product processing days 1.5 (tester: proc15)', (f) => { f.products[0].procDays = 1.5; }, ['Banktage', PROD, '0 bis 365']],
+      ['product processing days -2', (f) => { f.products[0].procDays = -2; }, ['Banktage', PROD, '0 bis 365']],
+      ['parked offer processing days 400', (f) => { f.stash.offers[0].procDays = 400; }, ['Banktage', 'Alpha Bank · Parkzins · 6 Monate']],
+      ['product convention monthly', (f) => { f.products[0].conv = 'monthly'; }, ['Zinskonvention', PROD, '„thesaurierend, vierteljährlich“']],
+      ['holding processing days 400 (tester: hproc400)', (f) => { f.existing[0].procDays = 400; }, ['Banktage', HOLD, '0 bis 365']],
+      ['holding convention monthly', (f) => { f.existing[0].conv = 'monthly'; }, ['Zinskonvention', HOLD]],
+      ['final payout -1', (f) => { f.existing[0].maturityValue = -1; }, ['Endauszahlung', HOLD, 'ab 0 €']],
+      ['notice days 1000 (tester: notice1000)', (f) => { f.withdrawalDays = 1000; }, ['Kündigungsfrist', '0 bis 365']],
+      ['next credit on 30 February', (f) => { f.nextCreditDate = '2027-02-30'; }, ['nächsten Zinsgutschrift']],
+      ['credit frequency WEEKLY', (f) => { f.payoutFrequency = 'WEEKLY'; }, ['Zinsintervall', '„Vierteljährlich“']],
+      ['weekly access date as words', (f) => { f.weekly.nextDate = 'Donnerstag'; }, ['Zugriffstag']],
+      ['balance date after the start date', (f) => { f.balanceAsOfDate = '2026-02-01'; }, ['balanceAsOfDate', '05.01.2026']],
+    ];
+    for (const [name, mut, words] of PLAN_BAD) {
+      const f = clone(full); mut(f);
+      r = await via('btnImJson', f);
+      check('the plan rule, complete plan, ' + name + ': refused without a question, plan and autosave unchanged, the field named', r.same && r.savedSame && r.open && r.asked.length === 0 && r.msg.startsWith('Import abgelehnt:') && words.every((w) => r.msg.includes(w)) && noIds(r.msg) && JSON.stringify(A.state) === JSON.stringify(fixed));
+    }
+    const HOLD_BAD = [
+      ['opening after maturity', (f) => { f.existing[0].startDate = '2028-01-01'; }, ['Vertragsbeginn', HOLD, '15.06.2027']],
+      ['opening after the start date', (f) => { f.existing[0].startDate = '2026-02-01'; }, ['Vertragsbeginn', HOLD, '05.01.2026']],
+      ['holding processing days 400', (f) => { f.existing[0].procDays = 400; }, ['Banktage', HOLD]],
+      ['final payout -1', (f) => { f.existing[0].maturityValue = -1; }, ['Endauszahlung', HOLD]],
+      ['holding convention monthly', (f) => { f.existing[0].conv = 'monthly'; }, ['Zinskonvention', HOLD]],
+      ['notice days 3.5', (f) => { f.withdrawalDays = 3.5; }, ['Kündigungsfrist']],
+      ['credit frequency WEEKLY', (f) => { f.payoutFrequency = 'WEEKLY'; }, ['Zinsintervall']],
+      ['next credit on 30 February', (f) => { f.nextCreditDate = '2027-02-30'; }, ['nächsten Zinsgutschrift']],
+      ['parked holding with processing days 1.5', (f) => { f.parkedDeposits = [{ ...clone(f.existing[0]), id: 'zz-e8', label: 'Geparkt', procDays: 1.5 }]; }, ['Banktage', 'Geparkt']],
+    ];
+    for (const [name, mut, words] of HOLD_BAD) {
+      const f = clone(holdFile); mut(f);
+      r = await via('btnHoldingsImport', f);
+      check('the plan rule, holdings file, ' + name + ': refused before the question, plan and autosave unchanged, the field named', r.same && r.savedSame && r.open && r.asked.length === 0 && words.every((w) => r.msg.includes(w)) && noIds(r.msg));
+    }
+    for (const mode of ['btnBankMerge', 'btnBankReplace']) for (const [name, mut, words] of [
+      ['processing days -2', (f) => { f.products[0].procDays = -2; }, ['Banktage', PROD, '0 bis 365']],
+      ['convention monthly', (f) => { f.products[0].conv = 'monthly'; }, ['Zinskonvention', PROD]],
+      ['parked offer processing days 1.5', (f) => { f.parkedProducts[0].procDays = 1.5; }, ['Banktage', 'Alpha Bank · Parkzins · 6 Monate']]]) {
+      const f = clone(bankFile); mut(f);
+      r = await via(mode, f);
+      check('the plan rule, bank file (' + mode + '), ' + name + ': refused before any question, plan unchanged, the field named', r.same && r.savedSame && r.open && r.asked.length === 0 && words.every((w) => r.msg.includes(w)) && noIds(r.msg));
+    }
+    r = await via('btnHoldingsImport', clone(holdFile));
+    check('the plan rule: the own holdings file comes back after one question and stays calculable', r.asked.length === 1 && !r.msg && !r.open && calculable());
+    r = await via('btnBankReplace', clone(bankFile));
+    check('the plan rule: the own bank file replaces all and stays calculable', !r.msg && !r.open && calculable());
+    $('langEn').click();
+    r = await via('btnImJson', { ...clone(full), withdrawalDays: 1000 });
+    check('the plan rule (en): notice days named in English', r.same && r.msg.startsWith('Import rejected:') && r.msg.includes('withdrawal notice') && r.msg.includes('0 to 365'));
+    r = await via('btnImJson', (() => { const f = clone(full); f.existing[0].startDate = '2028-01-01'; return f; })());
+    check('the plan rule (en): the holding and its maturity named in English', r.same && r.msg.includes('contract opening') && r.msg.includes('Altvertrag') && r.msg.includes('15.06.2027'));
+    // saved inputs: A.normalize (which loadState uses) refuses them with the same code, so they are set aside at the
+    // start; the notice on the blank start then says why
+    let code = ''; try { A.normalize({ ...clone(full), withdrawalDays: 1000 }); } catch (e) { code = e.code; }
+    check('the plan rule: saved inputs with notice days 1000 are refused by A.normalize (and so set aside at the start)', code === 'noticeDays');
+    const asideKey = store + ':unreadable:2000-01-01T00:00:00.000Z';
+    try { localStorage.setItem(asideKey, JSON.stringify({ ...clone(full), withdrawalDays: 1000 })); } catch (e) { /* storage unavailable */ }
+    A.syncAside();
+    check('the plan rule: the notice of a set-aside copy says which field it could not read (en)', !$('asideNote').classList.contains('hide') && /^Reason: .*withdrawal notice/.test($('asideWhy').textContent));
+    $('langDe').click();
+    check('the plan rule: the notice of a set-aside copy says which field it could not read (de)', /^Grund: .*Kündigungsfrist/.test($('asideWhy').textContent));
+    try { localStorage.removeItem(asideKey); } catch (e) { /* ignore */ }
+    A.syncAside();
+    A.applyState(clone(plan)); A.state.wizDone = true;
+
     // a complete plan that cannot be read or shown does not replace the plan, and says so plainly
     for (const [name, bad] of [['a product that is null', { ...clone(plan), products: [null] }], ['parked offers that are not a list', { ...clone(plan), stash: { offers: { a: 1 } } }], ['a parked holding that is null', { ...clone(plan), stash: { deposits: [null] } }], ['no products', { giro: 5 }]]) {
       r = await via('btnImJson', bad);

@@ -158,7 +158,8 @@
     });
     obj.products.concat(obj.parkedProducts || []).forEach(function (p) {
       if (!p || !validID(p.id) || pIds.has(p.id) || !bIds.has(p.bankId)) throw fail('catProduct', 'Invalid, duplicate or unassigned product: ' + (p && p.id), { product: productInfo(p && typeof p === 'object' ? p : null, obj.banks) });
-      if (!validTerm(p.term) || !validCap(p.rate) || ['min','max'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.procDays != null && !validDays(p.procDays)) || (p.conv != null && ['simple','annual','compound','quarterly'].indexOf(p.conv) < 0) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw fail('catTerms', 'Invalid product terms: ' + p.id, { product: productInfo(p, obj.banks) });
+      if (!validTerm(p.term) || !validCap(p.rate) || ['min','max'].some(function(k) { return p[k] != null && !validCap(p[k]); }) || (p.label != null && typeof p.label !== 'string') || (p.on != null && typeof p.on !== 'boolean')) throw fail('catTerms', 'Invalid product terms: ' + p.id, { product: productInfo(p, obj.banks) });
+      checkProduct(p, obj.banks); // processing days and convention: the plan's rule
       pIds.add(p.id);
     });
   }
@@ -245,7 +246,7 @@
     (s.pins || []).forEach(function(p){if(!active.has(p.productId)) throw fail('orphanPin', 'Import would orphan a pinned placement: ' + p.id, { month: String(p.month || ''), product: productInfo(oldProducts.find(function(q){return q.id === p.productId;}) || null, old.banks) });});
     // Do not allow a referenced product to change its bank, even in replace mode.
     oldProducts.forEach(function(p){var q=s.products.concat(s.stash.offers || []).find(function(x){return x.id===p.id;}); if(q && q.bankId!==p.bankId && (holdings.some(function(h){return h.productId===p.id;}) || (s.pins || []).some(function(h){return h.productId===p.id;}))) throw fail('movedReferenced', 'Import would move a referenced product: '+p.id, { product: productInfo(p, old.banks), bank: bankNameOf(banks, q.bankId) });});
-    syncBanks(s); return s;
+    syncBanks(s); return checkPlan(s);
   }
   function validCap(v) { return typeof v === 'number' && isFinite(v) && v >= 0; }
   function globalCap(v) { // older input files may contain numeric strings
@@ -269,28 +270,20 @@
     obj.banks.forEach(function(b){if(!b || !validID(b.id) || bankIds.has(b.id) || !s.banks.some(function(q){return q.id===b.id && q.name===b.name;})) throw fail('holdBank', 'Missing bank or bank ID/name mismatch: '+(b&&b.name), { name: b && typeof b.name === 'string' ? b.name : '' }); bankIds.add(b.id);});
     if(obj.tgBankId != null && !bankIds.has(obj.tgBankId)) throw fail('holdTgBank', 'Missing overnight savings bank');
     if (obj.giroBankId != null && !bankIds.has(obj.giroBankId)) throw fail('holdGiroBank', 'Missing current account bank');
-    function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(v))return false;var d=parseISO(v);return !!d&&d.m>=1&&d.m<=12&&d.d>=1&&d.d<=daysInMonth(d.y,d.m);}
-    // an opening date is a full date (as the plan reads it, see holdingPayout) before the maturity
-    function validOpening(h) {
-      if (!h.startDate) return true;
-      if (!validDay(h.startDate)) return false;
-      var end = parseISO(h.maturity);
-      return !!end && cmpDate(parseISO(h.startDate), end) < 0;
-    }
-    // a holding is a label (text), one of the two kinds the app knows, an amount, a rate and a maturity
+    function validDate(v){return v===''||realDate(v);}
+    // a holding is a label (text), one of the two kinds the app knows, an amount, a rate and a maturity; its processing
+    // days, convention, opening date and final payout are checked by the plan's rule (checkPlan, at the end)
     function validate(h){
-      var bad = !h || typeof h !== 'object' || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.procDays!=null && !validDays(h.procDays)) || !validOpening(h) || (h.maturityValue!=null && !validCap(h.maturityValue)) || (h.conv!=null && !['simple','annual','compound','quarterly'].includes(h.conv)) || (h.label!=null && typeof h.label!=='string') || (h.type!=null && h.type!=='festgeld' && h.type!=='spar');
+      var bad = !h || typeof h !== 'object' || !validID(h.id) || hIds.has(h.id) || !bankIds.has(h.bankId) || !validCap(h.amount) || typeof h.rate!=='number' || !isFinite(h.rate) || !validDate(h.maturity) || (h.label!=null && typeof h.label!=='string') || (h.type!=null && h.type!=='festgeld' && h.type!=='spar');
       if(bad || (h.productId && !products.some(function(p){return p.id===h.productId && p.bankId===h.bankId;}))) throw fail(bad ? 'holdInvalid' : 'holdProduct', 'Invalid or unassigned holding: '+(h&&h.id), { holding: holdingInfo(h && typeof h === 'object' ? h : null, obj.banks) });
       hIds.add(h.id); return pickFields(h,['id','bankId','productId','label','type','amount','rate','maturity','procDays','startDate','maturityValue','conv']);}
     function weekly(w){if(!w || typeof w.on!=='boolean' || !validDate(w.nextDate)) throw fail('holdWeekly', 'Invalid savings access settings'); return pickFields(w,['on','nextDate']);}
     s.existing=obj.existing.map(validate); s.stash.deposits=obj.parkedDeposits.map(validate); if(!s.stash.deposits.length) delete s.stash.deposits;
     s.giro=obj.giro;s.tg=obj.tg;s.tgRate=obj.tgRate;s.tgBankId=obj.tgBankId||undefined;s.tgBank='';s.weekly=weekly(obj.weekly);
     if (obj.giroBankId) s.giroBankId = obj.giroBankId; else delete s.giroBankId;
-    var badCredit = (obj.nextCreditDate != null && !validDate(obj.nextCreditDate)) || (obj.payoutFrequency != null && ['MONTHLY', 'QUARTERLY', 'ANNUAL'].indexOf(obj.payoutFrequency) < 0) || (obj.withdrawalDays != null && !validDays(obj.withdrawalDays));
-    if (badCredit) throw fail('holdCredit', 'Invalid savings credit settings');
     ['nextCreditDate','payoutFrequency','withdrawalDays'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(obj,k))s[k]=obj[k];else delete s[k];});
     if(obj.parkedWeekly!=null){if(!validCap(obj.parkedWeekly.tg)||typeof obj.parkedWeekly.tgRate!=='number'||!isFinite(obj.parkedWeekly.tgRate)) throw fail('holdParkedWeekly', 'Invalid parked savings');s.stash.weekly=pickFields(obj.parkedWeekly,['tg','tgRate']);}else delete s.stash.weekly;
-    s.sec.deposits=s.existing.length>0;syncBanks(s);return s;
+    s.sec.deposits=s.existing.length>0;syncBanks(s);return checkPlan(s); // credit settings and holdings: the plan's rule
   }
   // The limits a deposit at `bank` counts towards: the bank's own (if it has one) and its protection group's (if any).
   function capKeysFor(P, bank) {
@@ -318,6 +311,60 @@
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
     var d = parseISO(v);
     return d.m >= 1 && d.m <= 12 && d.d >= 1 && d.d <= daysInMonth(d.y, d.m);
+  }
+  // a real calendar date written YYYY-MM-DD, or YYYY-M(-D) as older files have it and the FIFORev adapter reads it
+  function realDate(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(v)) return false;
+    var d = parseISO(v);
+    return d.m >= 1 && d.m <= 12 && d.d >= 1 && d.d <= daysInMonth(d.y, d.m);
+  }
+  function isSet(v) { return v != null && v !== ''; } // an empty field and a missing one mean "not entered"
+  function utcDay(d) { return Date.UTC(d.y, d.m - 1, d.d) / 86400000; }
+  var CONVS = ['simple', 'annual', 'compound', 'quarterly'], FREQS = ['MONTHLY', 'QUARTERLY', 'ANNUAL'];
+  /* What a plan may contain in the fields that 1.7 reads for both methods: processing days, conventions, a holding's
+     opening date and final payout, the overnight account's credit and notice settings and the balance date. The same
+     rule as the fields of the app (A.validDays, A.openingProblem, the selects), and what prepare(), settlementDate(),
+     holdingPayout(), the FIFORev adapter and the FIFORev engine rely on: a plan that passes does not make them throw
+     because of a value here. Banks, routes and groups are syncBanks' part. Every way a plan gets in uses it: the
+     complete-plan import and the saved inputs (A.normalize), the holdings import and the bank import. Throws fail(code)
+     naming the record and the field; `state` has been through syncBanks. */
+  function checkProduct(p, banks) {
+    if (!p || typeof p !== 'object') return;
+    // the FIFORev adapter reads processingDays before procDays, prepare() reads procDays: both are days
+    if ((isSet(p.procDays) && !validDays(p.procDays)) || (isSet(p.processingDays) && !validDays(p.processingDays))) throw fail('prodProcDays', 'Invalid processing days of product: ' + p.id, { product: productInfo(p, banks) });
+    if (isSet(p.conv) && CONVS.indexOf(p.conv) < 0) throw fail('prodConv', 'Unknown interest convention of product: ' + p.id, { product: productInfo(p, banks) });
+  }
+  function checkHolding(h, banks, snap, snapIsBalance) {
+    if (!h || typeof h !== 'object') return;
+    var info = function (x) { var o = { holding: holdingInfo(h, banks) }; if (x) o.date = x; return o; };
+    if ((isSet(h.procDays) && !validDays(h.procDays)) || (isSet(h.processingDays) && !validDays(h.processingDays))) throw fail('holdProcDays', 'Invalid processing days of holding: ' + h.id, info());
+    // the adapter reads `payout` before `conv`
+    if ((isSet(h.conv) && CONVS.indexOf(h.conv) < 0) || (isSet(h.payout) && CONVS.indexOf(h.payout) < 0)) throw fail('holdConv', 'Unknown interest convention of holding: ' + h.id, info());
+    if (h.maturityValue != null && !validCap(h.maturityValue)) throw fail('holdPayout', 'Invalid exact maturity payout: ' + h.id, info());
+    if (!isSet(h.startDate)) return;
+    if (!validDay(h.startDate)) throw fail('holdOpeningDate', 'Invalid contract opening date: ' + h.id, info());
+    var start = parseISO(h.startDate), end = parseISO(h.maturity); // the maturity as prepare() reads it
+    if (end && cmpDate(start, end) >= 0) throw fail('holdOpeningMat', 'Contract opening must precede maturity: ' + h.id, info(iso(end.y, end.m, end.d)));
+    if (snap && cmpDate(start, snap) > 0) throw fail(snapIsBalance ? 'holdOpeningBalance' : 'holdOpeningStart', 'Existing contract opening follows snapshot: ' + h.id, info(iso(snap.y, snap.m, snap.d)));
+  }
+  function checkPlan(state) {
+    var banks = Array.isArray(state.banks) ? state.banks : [], stash = state.stash || {};
+    if (isSet(state.withdrawalDays) && !validDays(state.withdrawalDays)) throw fail('noticeDays', 'Invalid withdrawal notice days');
+    if (isSet(state.nextCreditDate) && !realDate(state.nextCreditDate)) throw fail('creditDate', 'Invalid next interest credit date');
+    if (isSet(state.payoutFrequency) && FREQS.indexOf(state.payoutFrequency) < 0) throw fail('creditFreq', 'Invalid savings credit interval');
+    if (state.weekly && typeof state.weekly === 'object' && isSet(state.weekly.nextDate) && !realDate(state.weekly.nextDate)) throw fail('weeklyDate', 'Invalid weekly access date');
+    // the day the balances apply to (no field in the app): on or before the start date, at most ten years before it
+    // (as FIFORev requires); prepare() and FIFORev compare the opening dates with it
+    var start = parseISO(state.startDate) || { y: 2026, m: 11, d: 30 }, snap = start, isBalance = isSet(state.balanceAsOfDate); // prepare()'s default
+    if (isBalance) {
+      if (!realDate(state.balanceAsOfDate)) throw fail('balanceDate', 'Invalid balance date');
+      snap = parseISO(state.balanceAsOfDate);
+      if (cmpDate(snap, start) > 0 || utcDay(start) - utcDay(snap) > 3660) throw fail('balanceRange', 'Balance date must be on or before the planning start, at most ten years before it', { date: iso(start.y, start.m, start.d) });
+    }
+    function list(x) { return Array.isArray(x) ? x : []; }
+    list(state.products).concat(list(stash.offers)).forEach(function (p) { checkProduct(p, banks); });
+    list(state.existing).concat(list(stash.deposits)).forEach(function (h) { checkHolding(h, banks, snap, isBalance); });
+    return state;
   }
   function monthAdd(d, n) { var y = ymOf(ymIdx(d.y, d.m) + n); return { y: y.y, m: y.m, d: Math.min(d.d, daysInMonth(y.y, y.m)) }; }
   // months from a to b, the last one pro rata by its days
@@ -545,7 +592,7 @@
     parseISO: parseISO, iso: iso, pad: pad, ymOf: ymOf, ymIdx: ymIdx, dow: dow, daysInMonth: daysInMonth, addDays: addDays, cmpDate: cmpDate,
     easter: easter, holidays: holidays, isBusinessDay: isBusinessDay, nextBusinessDay: nextBusinessDay, prevBusinessDay: prevBusinessDay,
     firstBusinessDay: firstBusinessDay, penultimateBusinessDay: penultimateBusinessDay,
-    settlementDate: settlementDate, holdingPayout: holdingPayout, SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi,
+    settlementDate: settlementDate, holdingPayout: holdingPayout, checkPlan: checkPlan, SCENARIOS: SCENARIOS, scenariosFor: scenariosFor, prepare: prepare, powi: powi,
     syncBanks: syncBanks, bankCatalogue: bankCatalogue, isLegacyRates: isLegacyRates, legacyRatesCatalogue: legacyRatesCatalogue, holdingsJSON: holdingsJSON, importHoldings: importHoldings, importBankCatalogue: importBankCatalogue, bankLimit: bankLimit, capKeysFor: capKeysFor, hasBankCaps: hasBankCaps
   };
 })(typeof self !== 'undefined' ? self : globalThis);

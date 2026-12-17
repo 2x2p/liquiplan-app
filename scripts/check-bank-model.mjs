@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['src/core/core.js','src/core/presets.js','src/solver/model.js','src/app/sim.js'];
-const loadWith = read => {
+const loadWith = (read, extra = []) => {
   const ctx = vm.createContext({});
-  for (const f of FILES) vm.runInContext(read(f),ctx,{filename:f});
+  for (const f of FILES.concat(extra)) vm.runInContext(read(f),ctx,{filename:f});
   return ctx.LP;
 };
-const load = dir => loadWith(f => readFileSync(resolve(dir,f),'utf8'));
+const load = (dir, extra) => loadWith(f => readFileSync(resolve(dir,f),'utf8'), extra);
 // Release 1.6 (697ed1e): a plan that uses none of the fields added since must be calculated exactly as there.
 // Its sources come from a checkout given as the first argument, else from git; without either those tests are skipped.
 const REF16 = '697ed1e';
@@ -22,7 +22,8 @@ function load16() {
   try { return loadWith(f => execFileSync('git', ['show', REF16 + ':' + f], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
   catch { return null; }
 }
-const LP = load(root), C = LP.core, M = LP.model, S = LP.sim, old = load16();
+// this build also loads FIFORev's engine and adapter: a plan that an import accepts must get through them as well
+const LP = load(root, ['src/solver/fiforev.js', 'src/solver/fiforev-adapter.js']), C = LP.core, M = LP.model, S = LP.sim, old = load16();
 const plain = x => JSON.parse(JSON.stringify(x));
 const copy = plain;
 // Fields added since 1.6 may appear in the output; every field 1.6 had must be identical, numbers to the last bit.
@@ -184,14 +185,152 @@ test('the bank of the current account: in the holdings file as tgBankId is, chec
   const cat=C.bankCatalogue(s); cat.banks=cat.banks.filter(b=>b.id!=='demo-d'); cat.products=cat.products.filter(p=>p.bankId!=='demo-d');
   assert.throws(()=>C.importBankCatalogue(s,cat,'replace'),e=>e.code==='orphanGiroBank');
 });
-test('holdings and catalogue files: processing days and opening dates the plan cannot read are refused at import',()=>{
-  const s=LP.presets.demo(), h=C.holdingsJSON(s);
-  for(const [field,value] of [['procDays',2.5],['procDays',366],['startDate','2026-03'],['startDate','2027-05-01']]){
-    const bad=copy(h); bad.existing[0][field]=value; assert.throws(()=>C.importHoldings(s,bad),e=>e.code==='holdInvalid',field+' '+value);
+// ---------- the plan's rule (core.checkPlan): what the fields read by both methods may contain ----------
+// The demo with every field of 1.7 filled in, as the tester's file had it (start 2027-01-01, Festgeld 1 matures 2027-04-15).
+const filled = () => {
+  const s = LP.presets.demo(); C.syncBanks(s);
+  const id = n => s.banks.find(b => b.name === n).id, bank = n => s.banks.find(b => b.name === n);
+  Object.assign(s, { giroBankId: id('Hausbank'), nextCreditDate: '2027-03-31', payoutFrequency: 'QUARTERLY', withdrawalDays: 7, weekly: { on: true, nextDate: '2027-01-07' } });
+  Object.assign(bank('Bank A'), { referenceBankId: id('Hausbank'), incomingDays: 2, outgoingDays: 1, dayConvention: 'CALENDAR' });
+  Object.assign(bank('Bank B'), { groupId: 'Gruppe X', groupCap: 50000 }); Object.assign(bank('Bank C'), { groupId: 'Gruppe X', groupCap: 50000 });
+  s.products[0].procDays = 3; s.products[1].conv = 'quarterly';
+  Object.assign(s.existing[0], { startDate: '2026-04-15', conv: 'compound', maturityValue: 12300, procDays: 2 });
+  s.stash = { offers: [{ ...copy(s.products[2]), id: 'park-p' }], deposits: [{ ...copy(s.existing[1]), id: 'park-e' }] };
+  return s;
+};
+// The property: a plan that gets in can be prepared and adapted, and FIFORev's engine accepts the adapted input.
+const calculable = (s, label) => {
+  assert.doesNotThrow(() => C.prepare(copy(s)), label + ': prepare');
+  assert.doesNotThrow(() => LP.fifoRevAdapter.adapt(copy(s), { deferEngineValidation: true }), label + ': adapt');
+  assert.doesNotThrow(() => LP.fifoRevAdapter.adapt(copy(s)), label + ': FIFORev engine input');
+};
+const refused = (fn, code, label) => assert.throws(fn, e => { assert.equal(e.code, code, label + ': ' + e.message); return true; }, label);
+// complete plan and saved inputs: A.normalize runs syncBanks and then checkPlan
+const asLoaded = s => { s = copy(s); C.syncBanks(s); return C.checkPlan(s); };
+// every bad value of the tester's list and of the rule, with the code that names it
+const PLAN_CASES = [
+  ['opening after maturity', s => { s.existing[0].startDate = '2028-01-01'; }, 'holdOpeningMat'],
+  ['opening on maturity', s => { s.existing[0].startDate = '2027-04-15'; }, 'holdOpeningMat'],
+  ['opening after the start date', s => { s.existing[0].startDate = '2027-02-01'; }, 'holdOpeningStart'],
+  ['opening after the balance date', s => { s.balanceAsOfDate = '2026-03-01'; }, 'holdOpeningBalance'],
+  ['opening without a day', s => { s.existing[0].startDate = '2026-04'; }, 'holdOpeningDate'],
+  ['opening on 30 February', s => { s.existing[0].startDate = '2026-02-30'; }, 'holdOpeningDate'],
+  ['opening that is a number', s => { s.existing[0].startDate = 20260415; }, 'holdOpeningDate'],
+  ['product processing days 1.5', s => { s.products[0].procDays = 1.5; }, 'prodProcDays'],
+  ['product processing days -2', s => { s.products[0].procDays = -2; }, 'prodProcDays'],
+  ['product processing days 366', s => { s.products[0].procDays = 366; }, 'prodProcDays'],
+  ['product processing days as text', s => { s.products[0].procDays = '3'; }, 'prodProcDays'],
+  ['product processingDays 400 (read by the adapter)', s => { s.products[0].processingDays = 400; }, 'prodProcDays'],
+  ['switched-off product processing days 400', s => { s.products[0].on = false; s.products[0].procDays = 400; }, 'prodProcDays'],
+  ['parked offer processing days 400', s => { s.stash.offers[0].procDays = 400; }, 'prodProcDays'],
+  ['product convention monthly', s => { s.products[0].conv = 'monthly'; }, 'prodConv'],
+  ['holding processing days 400', s => { s.existing[0].procDays = 400; }, 'holdProcDays'],
+  ['holding processing days 2.5', s => { s.existing[1].procDays = 2.5; }, 'holdProcDays'],
+  ['holding processingDays -1 (read by the adapter)', s => { s.existing[1].processingDays = -1; }, 'holdProcDays'],
+  ['parked holding processing days 1.5', s => { s.stash.deposits[0].procDays = 1.5; }, 'holdProcDays'],
+  ['holding convention monthly', s => { s.existing[0].conv = 'monthly'; }, 'holdConv'],
+  ['holding payout monthly (read by the adapter)', s => { s.existing[1].payout = 'monthly'; }, 'holdConv'],
+  ['final payout -1', s => { s.existing[0].maturityValue = -1; }, 'holdPayout'],
+  ['final payout empty text', s => { s.existing[0].maturityValue = ''; }, 'holdPayout'],
+  ['final payout as text', s => { s.existing[0].maturityValue = '12300'; }, 'holdPayout'],
+  ['parked holding opening after maturity', s => { s.stash.deposits[0].startDate = '2028-01-01'; }, 'holdOpeningMat'],
+  ['parked holding opening after the start date', s => { s.stash.deposits[0].startDate = '2027-02-01'; }, 'holdOpeningStart'],
+  ['notice days 1000', s => { s.withdrawalDays = 1000; }, 'noticeDays'],
+  ['notice days 3.5', s => { s.withdrawalDays = 3.5; }, 'noticeDays'],
+  ['notice days -1', s => { s.withdrawalDays = -1; }, 'noticeDays'],
+  ['next credit on 30 February', s => { s.nextCreditDate = '2027-02-30'; }, 'creditDate'],
+  ['next credit as words', s => { s.nextCreditDate = 'soon'; }, 'creditDate'],
+  ['credit frequency WEEKLY', s => { s.payoutFrequency = 'WEEKLY'; }, 'creditFreq'],
+  ['weekly access date as words', s => { s.weekly.nextDate = 'Thursday'; }, 'weeklyDate'],
+  ['balance date month 13', s => { s.balanceAsOfDate = '2026-13-01'; }, 'balanceDate'],
+  ['balance date after the start date', s => { s.balanceAsOfDate = '2027-01-02'; }, 'balanceRange'],
+  ['balance date more than ten years before the start', s => { s.balanceAsOfDate = '2016-12-01'; s.existing[0].startDate = '2016-11-01'; }, 'balanceRange'],
+];
+test('the plan rule: the filled demo, every example and plans of 1.6 pass it untouched and can be calculated by both methods', () => {
+  const f = filled(), before = copy(f); C.checkPlan(f); assert.deepEqual(plain(f), before, 'checkPlan changes nothing');
+  calculable(asLoaded(f), 'filled demo');
+  for (const id of LP.presetIds) { const s = LP.presets[id](); C.syncBanks(s); const b = copy(s); C.checkPlan(s); assert.deepEqual(plain(s), b, id); calculable(s, id); }
+  if (old) for (const id of [...new Set(['g', ...old.presetIds])]) { const s = old.presets[id](), b = copy(s); asLoaded(s); assert.deepEqual(plain(s), b, '1.6 ' + id + ' untouched'); }
+  // what 1.6's editors wrote: whole processing days from 0 up (Math.round, at least 0), no field for the values of 1.7
+  const s16 = { v: 1, startDate: '2026-11-30', products: [{ id: 'p', bank: 'A', term: 12, rate: 3, min: 0, max: 0, conv: 'compound', on: true, procDays: 0 }, { id: 'q', bank: 'A', term: 6, rate: 3, procDays: 365 }],
+    existing: [{ id: 'e', bank: 'A', label: 'x', type: 'festgeld', amount: 1000, rate: 2, maturity: '2027-03-15', procDays: 3 }, { id: 'f', bank: 'B', amount: 0, rate: 0, maturity: '' }], weekly: { on: false, nextDate: '' } };
+  assert.doesNotThrow(() => asLoaded(s16), '1.6 plan');
+});
+test('the plan rule: every bad value of a complete plan or of saved inputs is refused with the code that names its field, and nothing is changed', () => {
+  for (const [label, mut, code] of PLAN_CASES) {
+    const s = filled(); mut(s); const before = copy(s);
+    refused(() => asLoaded(s), code, label); refused(() => C.checkPlan(s), code, label + ' (direct)');
+    assert.deepEqual(plain(s), before, label + ': unchanged');
   }
-  const ok=copy(h); ok.existing[0].startDate='2026-04-15'; ok.existing[0].procDays=3; assert.equal(C.importHoldings(s,ok).existing[0].startDate,'2026-04-15');
-  const cat=C.bankCatalogue(s); cat.products[0].procDays=1.5; assert.throws(()=>C.importBankCatalogue(s,cat,'merge'),e=>e.code==='catTerms');
-  const credit=copy(h); credit.payoutFrequency='WEEKLY'; assert.throws(()=>C.importHoldings(s,credit),e=>e.code==='holdCredit');
+});
+test('the plan rule: whatever it accepts in these fields, prepare(), the FIFORev adapter and FIFORev\'s engine accept as well', () => {
+  const days = [undefined, null, '', 0, 1, 2.5, -1, 365, 366, 1000, '3', 'x', true];
+  const dates = [undefined, null, '', '2026-04-15', '2026-4-5', '2026-04', '2026-02-30', '2027-01-01', '2027-02-01', '2028-01-01', '2016-01-01', 'x', 5];
+  const convs = [undefined, null, '', 'simple', 'annual', 'compound', 'quarterly', 'monthly', 'AT_END', 'compound_quarterly'];
+  const FIELDS = [
+    ['products[0].procDays', (s, v) => { s.products[0].procDays = v; }, days], ['products[0].processingDays', (s, v) => { s.products[0].processingDays = v; }, days],
+    ['products[0].conv', (s, v) => { s.products[0].conv = v; }, convs],
+    ['existing[0].procDays', (s, v) => { s.existing[0].procDays = v; }, days], ['existing[1].processingDays', (s, v) => { s.existing[1].processingDays = v; }, days],
+    ['existing[0].conv', (s, v) => { s.existing[0].conv = v; }, convs], ['existing[1].payout', (s, v) => { s.existing[1].payout = v; }, convs],
+    ['existing[0].startDate', (s, v) => { s.existing[0].startDate = v; }, dates], ['existing[1].startDate', (s, v) => { s.existing[1].startDate = v; }, dates],
+    ['existing[0].startDate without a final payout', (s, v) => { delete s.existing[0].maturityValue; s.existing[0].startDate = v; }, dates],
+    ['existing[0].maturityValue', (s, v) => { s.existing[0].maturityValue = v; }, [undefined, null, '', 0, 12300, 1.5, -1, '12300', 'x']],
+    ['withdrawalDays', (s, v) => { s.withdrawalDays = v; }, days], ['nextCreditDate', (s, v) => { s.nextCreditDate = v; }, dates],
+    ['payoutFrequency', (s, v) => { s.payoutFrequency = v; }, [undefined, null, '', 'MONTHLY', 'QUARTERLY', 'ANNUAL', 'WEEKLY', 'monthly', 3]],
+    ['balanceAsOfDate', (s, v) => { s.balanceAsOfDate = v; }, dates], ['weekly.nextDate', (s, v) => { s.weekly.nextDate = v; }, dates],
+  ];
+  let accepted = 0, refusedN = 0;
+  for (const [name, set, values] of FIELDS) for (const v of values) {
+    const s = filled(); set(s, v); const label = name + ' = ' + JSON.stringify(v);
+    let ok = true; try { asLoaded(s); } catch (e) { ok = false; refusedN++; assert.equal(typeof e.code, 'string', label + ': refused with a code'); }
+    if (ok) { accepted++; calculable(asLoaded(s), label); }
+  }
+  assert.ok(accepted > 60 && refusedN > 60, accepted + ' accepted, ' + refusedN + ' refused');
+});
+test('holdings file: each bad value is refused with the code that names its field; the plan is unchanged; what is accepted can be calculated', () => {
+  const s = filled(), h = C.holdingsJSON(s), before = copy(s);
+  const CASES = [
+    ['holding processing days 400', x => { x.existing[0].procDays = 400; }, 'holdProcDays'],
+    ['holding processing days 2.5', x => { x.existing[0].procDays = 2.5; }, 'holdProcDays'],
+    ['opening after maturity', x => { x.existing[0].startDate = '2027-05-01'; }, 'holdOpeningMat'],
+    ['opening after the start date', x => { x.existing[0].startDate = '2027-02-01'; }, 'holdOpeningStart'],
+    ['opening without a day', x => { x.existing[0].startDate = '2026-03'; }, 'holdOpeningDate'],
+    ['final payout -1', x => { x.existing[0].maturityValue = -1; }, 'holdPayout'],
+    ['holding convention monthly', x => { x.existing[0].conv = 'monthly'; }, 'holdConv'],
+    ['parked holding processing days 1.5', x => { x.parkedDeposits = [{ ...copy(x.existing[1]), id: 'pk', procDays: 1.5 }]; }, 'holdProcDays'],
+    ['parked holding opening after the start date', x => { x.parkedDeposits = [{ ...copy(x.existing[1]), id: 'pk', startDate: '2027-03-01' }]; }, 'holdOpeningStart'],
+    ['notice days 3.5', x => { x.withdrawalDays = 3.5; }, 'noticeDays'],
+    ['notice days 1000', x => { x.withdrawalDays = 1000; }, 'noticeDays'],
+    ['credit frequency WEEKLY', x => { x.payoutFrequency = 'WEEKLY'; }, 'creditFreq'],
+    ['next credit on 30 February', x => { x.nextCreditDate = '2027-02-30'; }, 'creditDate'],
+    ['current-account bank missing', x => { x.giroBankId = 'nope'; }, 'holdGiroBank'],
+    ['label that is not text', x => { x.existing[0].label = { x: 1 }; }, 'holdInvalid'],
+  ];
+  for (const [label, mut, code] of CASES) { const bad = copy(h); mut(bad); refused(() => C.importHoldings(s, bad), code, label); assert.deepEqual(plain(s), before, label + ': plan unchanged'); }
+  // the holdings file of 1.6 (no credit fields, no opening dates) is still read; the own export comes back unchanged
+  const h16 = copy(h); for (const k of ['giroBankId', 'nextCreditDate', 'payoutFrequency', 'withdrawalDays']) delete h16[k]; h16.existing.forEach(x => { delete x.startDate; delete x.maturityValue; delete x.conv; });
+  for (const [label, file] of [['own export', h], ['1.6 holdings file', h16]]) { calculable(C.importHoldings(s, file), label); assert.deepEqual(plain(s), before, label + ': input not changed'); }
+  assert.deepEqual(plain(C.importHoldings(s, h).existing), plain(s.existing));
+});
+test('bank file: each bad processing day or convention is refused by name, in both modes, parked offers included; what is accepted can be calculated', () => {
+  const s = filled(), cat = C.bankCatalogue(s), before = copy(s);
+  const CASES = [
+    ['processing days -2', x => { x.products[0].procDays = -2; }, 'prodProcDays'],
+    ['processing days 1.5', x => { x.products[0].procDays = 1.5; }, 'prodProcDays'],
+    ['processing days 400', x => { x.products[0].procDays = 400; }, 'prodProcDays'],
+    ['processingDays 400 (read by the adapter)', x => { x.products[0].processingDays = 400; }, 'prodProcDays'],
+    ['convention monthly', x => { x.products[0].conv = 'monthly'; }, 'prodConv'],
+    ['parked offer processing days 400', x => { x.parkedProducts[0].procDays = 400; }, 'prodProcDays'],
+    ['term of half a month', x => { x.products[0].term = 0.5; }, 'catTerms'],
+    ['transfer days 1.5', x => { x.banks[0].incomingDays = 1.5; }, 'bankDays'],
+  ];
+  for (const mode of ['merge', 'replace']) {
+    for (const [label, mut, code] of CASES) { const bad = copy(cat); mut(bad); refused(() => C.importBankCatalogue(s, bad, mode), code, mode + ' ' + label); assert.deepEqual(plain(s), before, mode + ' ' + label + ': plan unchanged'); }
+    calculable(C.importBankCatalogue(s, cat, mode), mode + ' own export');
+  }
+  // a 1.5 rates file goes through the same import: a row keeps the processing days of the product it names
+  const r = C.legacyRatesCatalogue(s, { tgRate: 1, tgBank: '', products: s.products.map(p => ({ id: p.id, bank: p.bank, term: p.term, rate: p.rate, min: p.min, max: p.max, conv: p.conv, on: p.on })) });
+  calculable(C.importBankCatalogue(s, r, 'merge'), '1.5 rates file');
 });
 test('demo naive benchmark is not a cap-compliant strategy',()=>{
   const p=C.prepare(LP.presets.demo()), n=S.naive(p);
