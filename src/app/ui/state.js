@@ -35,6 +35,7 @@
     });
     if (C.scenariosFor(s).indexOf(s.rateScenario) < 0) s.rateScenario = 'current';
     C.syncBanks(s);
+    C.checkPlan(s); // values both methods could not calculate with: refused here, so the saved inputs are set aside (loadState) and an import is refused
     s.v = 1;
     return s;
   }
@@ -53,8 +54,8 @@
     if (embedded.state) { try { return normalize(embedded.state); } catch (e) { /* the downloaded file keeps its state; start blank */ } }
     return A.blankState();
   }
-  /* An autosave this version cannot read is kept under its own key, so the next save does not destroy it. When the
-     copy cannot be written (the storage is full), the text is held here instead and nothing is saved over the
+  /* An autosave this version cannot read (not JSON, not v: 1, or inputs that syncBanks or checkPlan refuse) is kept
+     under its own key, so the next save does not destroy it. When the copy cannot be written (the storage is full), the text is held here instead and nothing is saved over the
      original until the reader has saved it as a file or discarded it: see write(). */
   var held = null, HELD = ':held';
   function keepUnreadable(raw) {
