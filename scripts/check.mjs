@@ -35,8 +35,9 @@
 //      details panel shows the months of each single run and FIFORev's own count, and both plans equal their single runs;
 //  11. no sideways overflow at 360, 768 and 1440 px in the analysis, the wizard, the step-by-step view, the handbook, the
 //      analysis with a FIFORev result, with FIFORev's refusal box and with the comparison's details panel open (German
-//      and English), and in the toolbar while comparing at 1280 px in both languages; no gap between the handbook's
-//      pinned title and search while a chapter scrolls;
+//      and English), and in the toolbar while comparing at 1280 px in both languages; the toolbar is one row from 1360
+//      to 1920 px, for one method and for two, in both languages; no gap between the handbook's pinned title and search
+//      while a chapter scrolls;
 //  12. the in-app self-test passes every line;
 //  13. README links into the code such as [`name()`](src/app/x.js#L42) point at a line that contains the name;
 //  14. CHANGELOG.md and the README's "What's new" are what scripts/changelog.mjs writes from the app's changelog.
@@ -476,6 +477,22 @@ async function inBrowser(name) {
       await lang('de');
       check(!bar.length, tag('no sideways overflow of the toolbar while comparing at 1280 px, in German and English'), bar.join('; '));
       await page.evaluate(() => { document.getElementById('freResults').open = false; });
+      // where the toolbar is pinned it is one row: from 1360 px up to wide screens (the page is at most 1680 px wide),
+      // for one method and while two are compared, in both languages
+      const rows = [];
+      for (const l of ['de', 'en']) {
+        await lang(l);
+        for (const e of ['both', 'milp']) {
+          await page.selectOption('#freEngine', e); await settle(100);
+          for (const w of [1360, 1440, 1599, 1600, 1680, 1920]) {
+            await page.setViewportSize({ width: w, height: 900 }); await settle(120);
+            const g = await page.evaluate(() => { const ys = Array.from(document.querySelectorAll('.top .ctl > *')).filter((n) => n.offsetParent).map((n) => Math.round(n.getBoundingClientRect().bottom)); return { lines: new Set(ys).size, h: Math.round(document.querySelector('.top').getBoundingClientRect().height) }; });
+            if (g.lines > 1) rows.push(`${l}, ${e}, ${w} px: the controls stand on ${g.lines} lines (toolbar ${g.h} px high)`);
+          }
+        }
+      }
+      await lang('de'); await page.selectOption('#freEngine', 'both'); await page.setViewportSize({ width: 1280, height: 900 }); await settle(200);
+      check(!rows.length, tag('the toolbar is one row from 1360 to 1920 px, for one method and for two, in German and English'), rows.join('; '));
     }
     await engine('milp');
 
